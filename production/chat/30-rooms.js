@@ -17,7 +17,7 @@
     if (!row) return;
     const old = data.rooms.find((r) => r.id === row.id);
     if (old && (old.revision || 0) > (row.revision || 0)) return;
-    const isCurrent = Boolean(row.id && row.id === room);
+    const isCurrent = Boolean(row.id && row.id === room && (active() || miniActive()));
     if (old) {
       const unread = chatUnreadMerge(old.unread, row.unread, old.revision, row.revision, isCurrent);
       Object.assign(old, row);
@@ -332,10 +332,15 @@
     const face = el('msgRoomAvatar'),
       subject = selected ? (isGroupChat(selected) ? selected.id : selected.peerId) : '',
       name = selected?.title || 'Messages';
-    if (face.dataset.avatarSubject !== subject || face.dataset.avatarName !== name) {
+    if (selected && (face.dataset.avatarSubject !== subject || face.dataset.avatarName !== name)) {
       face.innerHTML = isGroupChat(selected) ? icon('users-round') : escape(initials(name));
       face.dataset.avatarSubject = subject;
       face.dataset.avatarName = name;
+      delete face.dataset.avatarState;
+    } else if (!selected && !room && (face.dataset.avatarSubject || face.dataset.avatarName !== name)) {
+      face.innerHTML = icon('users-round');
+      face.dataset.avatarSubject = '';
+      face.dataset.avatarName = 'Messages';
       delete face.dataset.avatarState;
     }
     const requestWait = chatRequestWait(selected?.access, account);

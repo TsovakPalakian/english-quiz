@@ -45,20 +45,38 @@
       .map((s) => s[0])
       .join('')
       .toUpperCase();
-  const avatar = (name, group = false, subject = '') =>
-    '<span class="chat-avatar"' +
-    (subject
-      ? ' data-avatar-subject="' +
-        escape(subject) +
-        '" data-avatar-name="' +
-        escape(name) +
-        '" data-avatar-group="' +
-        group +
-        '"'
-      : '') +
-    '>' +
-    (group ? icon('users-round') : escape(initials(name))) +
-    '</span>';
+  const avatar = (name, group = false, subject = '') => {
+    let cachedUrl = '';
+    if (subject && !group) {
+      const sid = String(subject);
+      const cid = Number.isFinite(Number(sid)) && sid.trim() !== '' ? String(Number(sid)) : sid;
+      try {
+        cachedUrl = (typeof profileViews !== 'undefined' && (profileViews[sid]?.avatarUrl || (cid !== sid ? profileViews[cid]?.avatarUrl : ''))) ||
+          localStorage.getItem('enquiz-user-avatar:' + sid) ||
+          (cid !== sid ? localStorage.getItem('enquiz-user-avatar:' + cid) : '') || '';
+      } catch {}
+    }
+    const hasPhoto = Boolean(cachedUrl && cachedUrl.startsWith('/api/messages/avatar?'));
+    return (
+      '<span class="chat-avatar' + (hasPhoto ? ' has-avatar-photo' : '') + '"' +
+      (subject
+        ? ' data-avatar-subject="' +
+          escape(subject) +
+          '" data-avatar-name="' +
+          escape(name) +
+          '" data-avatar-group="' +
+          group +
+          '"'
+        : '') +
+      '>' +
+      (hasPhoto
+        ? '<img src="' + escape(cachedUrl) + '" alt="' + escape(name || 'Avatar') + '">'
+        : group
+          ? icon('users-round')
+          : escape(initials(name))) +
+      '</span>'
+    );
+  };
   let profileViews = Object.create(null),
     profileRequested = new Set(),
     profileFrame = 0,

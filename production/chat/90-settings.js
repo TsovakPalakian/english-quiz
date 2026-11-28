@@ -1154,7 +1154,8 @@
 
   function syncPeerToWidgets() {
     const r = data.rooms.find((item) => item.id === room);
-    const title = r ? roomTitle(r) : 'Teacher';
+    if (!r && room) return;
+    const title = r ? roomTitle(r) : 'Messages';
     const initialsText = cleanInitials(title);
     const dock = el('chatDockWidget');
     if (dock) {
@@ -1171,6 +1172,17 @@
       if (miniTitle) miniTitle.textContent = title;
       syncMiniTimeline();
     }
+  }
+
+  function syncMiniIcons(root) {
+    const target = root || el('chatMiniWindow');
+    if (!target) return;
+    window.lucide?.createIcons({ nameAttr: 'data-chat-icon', root: target });
+    window.lucide?.createIcons({ nameAttr: 'data-lucide', root: target });
+    target.querySelectorAll('svg[data-chat-icon], svg[data-lucide]').forEach((node) => {
+      node.removeAttribute('data-chat-icon');
+      node.removeAttribute('data-lucide');
+    });
   }
 
   const miniAudioSet = new WeakSet();
@@ -1193,6 +1205,7 @@
           btn.innerHTML = icon(isPaused ? 'play' : 'pause');
           btn.setAttribute('aria-label', isPaused ? 'Play audio' : 'Pause audio');
           btn.title = isPaused ? 'Play audio' : 'Pause audio';
+          syncMiniIcons(btn);
           icons();
         }
         if (dur) {
@@ -1225,6 +1238,7 @@
       video.removeAttribute('loop');
       video.preload = 'auto';
       const bubble = video.parentElement;
+      const id = bubble?.dataset.fileId || '';
       const cover = document.createElement('canvas');
       cover.className = 'chat-mini-video-cover';
       cover.width = 240;
@@ -1233,6 +1247,20 @@
       video.after(cover);
       const context = cover.getContext('2d');
       if (!context) return;
+      let painted = false;
+      const poster = (typeof videoPosters !== 'undefined' && id) ? videoPosters.get(id) : null;
+      if (poster) {
+        video.poster = poster;
+        const img = new Image();
+        img.onload = () => {
+          if (!painted) {
+            context.drawImage(img, 0, 0, 240, 240);
+            painted = true;
+            bubble.classList.add('has-video-frame');
+          }
+        };
+        img.src = poster;
+      }
       const staging = document.createElement('canvas');
       staging.width = 240;
       staging.height = 240;
@@ -1275,6 +1303,7 @@
             if (black) return;
           }
           context.drawImage(staging, 0, 0);
+          painted = true;
           bubble.classList.add('has-video-frame');
         } catch {}
       };
@@ -1288,8 +1317,20 @@
           callback = requestAnimationFrame(loop);
         }
       };
+      const syncPlayState = () => {
+        const isPaused = video.paused;
+        bubble.classList.toggle('is-playing', !isPaused);
+        const playBtn = bubble.querySelector('[data-mini-round-play]');
+        if (playBtn) {
+          playBtn.innerHTML = icon(isPaused ? 'play' : 'pause');
+          playBtn.setAttribute('aria-label', isPaused ? 'Play video' : 'Pause video');
+          playBtn.title = isPaused ? 'Play video' : 'Pause video';
+          syncMiniIcons(playBtn);
+        }
+      };
       video.addEventListener('play', () => {
         restarting = false;
+        syncPlayState();
         loop();
       });
       video.addEventListener('pause', () => {
@@ -1297,12 +1338,23 @@
           if ('cancelVideoFrameCallback' in video) video.cancelVideoFrameCallback(callback);
           else cancelAnimationFrame(callback);
         }
+        syncPlayState();
+      });
+      video.addEventListener('loadeddata', () => {
+        draw();
+        syncPlayState();
+      });
+      video.addEventListener('canplay', () => {
+        draw();
+        syncPlayState();
       });
       video.addEventListener('seeked', () => {
         restarting = false;
         draw();
       });
       video.addEventListener('ended', restart);
+      syncPlayState();
+      draw();
       video.play().catch(() => {});
     });
   }
@@ -1311,7 +1363,7 @@
     const miniTl = el('miniTimeline');
     if (!miniTl || el('chatMiniWindow')?.hidden) return;
     const r = data.rooms.find((item) => item.id === room);
-    const peerInitials = cleanInitials(r ? roomTitle(r) : 'Teacher');
+    const peerInitials = cleanInitials(r ? roomTitle(r) : (el('miniRoomTitle')?.textContent || ''));
     const msgs = timeline.querySelectorAll('.msg-message');
     if (!msgs.length) {
       miniTl.innerHTML = '<p style="color:var(--mute);font-size:12px;text-align:center;margin:auto;">No messages yet</p>';
@@ -1338,6 +1390,9 @@
         '<video src="' + src + '" autoplay muted loop playsinline preload="auto"></video>' +
         '<button type="button" class="chat-round-sound" data-mini-round-sound aria-label="Enable sound" title="Enable sound" aria-pressed="false">' +
         icon('volume-x') +
+        '</button>' +
+        '<button type="button" class="chat-round-play" data-mini-round-play aria-label="Play video" title="Play video">' +
+        icon('play') +
         '</button>' +
         '</div>';
     };
@@ -1487,6 +1542,7 @@
     miniTl.scrollTop = miniTl.scrollHeight;
     watchMiniAudio(miniTl);
     watchMiniRoundVideos(miniTl);
+    syncMiniIcons(miniTl);
   }
 
   function syncMiniAttachments() {
@@ -2154,6 +2210,7 @@
       const roundSoundBtn = event.target.closest('[data-mini-round-sound]');
       if (roundSoundBtn && miniTlEl.contains(roundSoundBtn)) {
         event.preventDefault();
+        event.stopPropagation();
         const bubble = roundSoundBtn.closest('[data-mini-round-video]');
         const video = bubble?.querySelector('video');
         if (!video) return;
@@ -2162,8 +2219,25 @@
         roundSoundBtn.title = video.muted ? 'Enable sound' : 'Mute';
         roundSoundBtn.setAttribute('aria-label', roundSoundBtn.title);
         roundSoundBtn.setAttribute('aria-pressed', String(!video.muted));
+        syncMiniIcons(roundSoundBtn);
         icons();
         video.play().catch(() => {});
+        return;
+      }
+      const roundPlayBtn = event.target.closest('[data-mini-round-play]') || event.target.closest('[data-mini-round-video]');
+      if (roundPlayBtn && miniTlEl.contains(roundPlayBtn)) {
+        event.preventDefault();
+        const bubble = roundPlayBtn.closest('[data-mini-round-video]') || roundPlayBtn;
+        const video = bubble?.querySelector('video');
+        if (!video) return;
+        if (video.paused) {
+          document.querySelectorAll('audio, video').forEach((m) => {
+            if (m !== video && m.closest('#chatMiniWindow')) m.pause();
+          });
+          video.play().catch(() => {});
+        } else {
+          video.pause();
+        }
         return;
       }
     });

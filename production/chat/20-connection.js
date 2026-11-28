@@ -252,10 +252,10 @@
           timeline.replaceChildren();
           paintRooms();
         }
-        if (active() && room) {
+        if ((active() || miniActive()) && room) {
           if (reconnect || state()?.loaded) history({ refresh: true }).catch((error) => status(error.message));
           else history().catch((error) => status(error.message));
-        } else if (active() && !room) {
+        } else if ((active() || miniActive()) && !room) {
           let saved;
           try {
             saved = sessionStorage.getItem('enquiz-chat-room:' + account);

@@ -83,11 +83,18 @@ test('Real Sky Observer Guide - Visual & Interactive UI Tests', async (t) => {
         const compassSvg = modal.querySelector('.compass-svg');
         const altSvg = modal.querySelector('.inclinometer-svg');
         const tiltSvg = modal.querySelector('.tilt-svg');
+        const targetNameSpan = modal.querySelector('.sky-obs-heading .sky-obs-target-name');
+        const dialogEl = modal.querySelector('.sky-obs-dialog');
+        const dialogStyle = dialogEl ? window.getComputedStyle(dialogEl) : null;
 
         return {
           found: true,
           isOpen,
           heading,
+          hasTargetNameSpan: !!targetNameSpan,
+          targetNameText: targetNameSpan?.textContent.trim() || '',
+          targetNameClass: targetNameSpan?.className || '',
+          dialogScrollbarWidth: dialogStyle ? dialogStyle.scrollbarWidth : null,
           city,
           coords,
           hasNoParensInCoords: !coords.includes('(') && !coords.includes(')'),
@@ -102,6 +109,10 @@ test('Real Sky Observer Guide - Visual & Interactive UI Tests', async (t) => {
 
       assert.equal(modalInfo.found, true, 'Modal element exists');
       assert.equal(modalInfo.isOpen, true, 'Modal is open and visible');
+      assert.equal(modalInfo.hasTargetNameSpan, true, 'Constellation name in heading is wrapped in sky-obs-target-name');
+      assert.equal(modalInfo.targetNameText.length > 0, true, 'Target name text is not empty');
+      assert.equal(modalInfo.targetNameClass.includes('is-visible') || modalInfo.targetNameClass.includes('is-below'), true, 'Target name has visibility status class');
+      assert.equal(modalInfo.dialogScrollbarWidth, 'none', 'Modal dialog hides scrollbar via scrollbar-width: none');
       assert.equal(modalInfo.city, 'Yerevan', 'Observer city is Yerevan');
       assert.equal(modalInfo.hasNoParensInCoords, true, 'Coordinates do not contain parentheses');
       assert.equal(modalInfo.hasGpsBtn, true, 'Use GPS button is rendered');
@@ -124,17 +135,31 @@ test('Real Sky Observer Guide - Visual & Interactive UI Tests', async (t) => {
       const tab2State = await page.evaluate(() => {
         const visibleGrid = document.querySelector('.visible-constellations-grid');
         const cards = visibleGrid ? visibleGrid.querySelectorAll('.visible-con-card') : [];
+        const gridStyle = visibleGrid ? window.getComputedStyle(visibleGrid) : null;
+        const gridScrollbarWidth = gridStyle ? gridStyle.scrollbarWidth : null;
+        
+        let canScroll = false;
+        if (visibleGrid) {
+          visibleGrid.scrollTop = 100;
+          canScroll = visibleGrid.scrollTop > 0;
+          visibleGrid.scrollTop = 0;
+        }
+
         return {
           hasGrid: !!visibleGrid,
           cardCount: cards.length,
           firstCardName: cards[0]?.querySelector('.vcard-name')?.textContent.trim() || '',
-          firstCardAlt: cards[0]?.querySelector('.vcard-alt')?.textContent.trim() || ''
+          firstCardAlt: cards[0]?.querySelector('.vcard-alt')?.textContent.trim() || '',
+          gridScrollbarWidth,
+          canScroll
         };
       });
 
       assert.equal(tab2State.hasGrid, true, 'Visible constellations grid is rendered');
       assert.equal(tab2State.cardCount > 0, true, `Visible constellations found: ${tab2State.cardCount}`);
       assert.equal(tab2State.firstCardAlt.startsWith('+'), true, 'Visible constellations have positive altitude');
+      assert.equal(tab2State.gridScrollbarWidth, 'none', 'Visible constellations grid has scrollbar-width: none');
+      assert.equal(tab2State.canScroll, true, 'Visible constellations grid can be scrolled vertically');
 
       // Click on a visible card to switch back to target guide
       await page.evaluate(() => {

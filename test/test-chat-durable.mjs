@@ -996,6 +996,52 @@ test('ChatRoom calculates read receipts accurately when member IDs are floating-
     assert.equal(histAfter.messages[0].delivered,true);
   }finally{await f.drain();f.close();}
 });
+test('ChatInbox baseline v2 normalizes stale unread count 72 to 0 when v1 baseline was already executed',async()=>{
+  const f=fixture();
+  try{
+    await f.boot();
+    const id=directRoomId('alice','bob');
+    await chatCall(f.env,'CHAT_ROOM',id,'/configure',{room:{id,kind:'direct',title:'Conversation'},members:[f.alice,f.bob]});
+    await chatCall(f.env,'CHAT_ROOM',id,'/import',{initial:true,messages:[],complete:true});
+    await f.drain();
+
+    const inbox=f.env.CHAT_INBOX.get('bob');
+    inbox.set('inbox-imported-read-baseline-v1',true);
+    inbox.sql.exec("DELETE FROM meta WHERE key='inbox-imported-read-baseline-v2'");
+    const currentRoom=JSON.parse(inbox.one('SELECT data FROM rooms WHERE id=?',id).data);
+    inbox.sql.exec('UPDATE rooms SET data=? WHERE id=?',JSON.stringify({...currentRoom,unread:{personal:72,learning:0}}),id);
+
+    const snapshot=await chatCall(f.env,'CHAT_INBOX','bob','/command',{action:'snapshot'});
+    assert.equal(inbox.get('inbox-imported-read-baseline-v2'),true);
+    assert.equal(snapshot.total,0);
+    assert.deepEqual(snapshot.unread,{personal:0,learning:0});
+    const normalized=snapshot.rooms.find(r=>r.id===id);
+    assert.deepEqual(normalized.unread,{personal:0,learning:0});
+  }finally{await f.drain();f.close();}
+});
+test('ChatRoom does not increment own unread counter when sender ID is 7 and member ID is 7.0',async()=>{
+  const f=fixture();
+  try{
+    await f.boot();
+    const id=directRoomId('7','8');
+    const student={id:'7.0',name:'Student',role:'USER',groupId:1};
+    const teacher={id:'8.0',name:'Teacher',role:'ADMIN',groupId:1};
+    await chatCall(f.env,'CHAT_ROOM',id,'/configure',{room:{id,kind:'direct'},members:[student,teacher]});
+    await chatCall(f.env,'CHAT_ROOM',id,'/import',{initial:true,complete:true,messages:[]});
+    await f.drain();
+
+    await chatCall(f.env,'CHAT_ROOM',id,'/send',{actor:{id:'7',role:'USER',name:'Student'},category:'personal',text:'Outgoing from 7',clientKey:'msg-out-7'});
+    await f.drain();
+
+    const room=f.env.CHAT_ROOM.get(id);
+    const studentMember=room.one('SELECT unread_personal FROM members WHERE id=? OR id=?','7','7.0');
+    const teacherMember=room.one('SELECT unread_personal FROM members WHERE id=? OR id=?','8','8.0');
+    assert.ok(studentMember,'Student member must exist in room');
+    assert.ok(teacherMember,'Teacher member must exist in room');
+    assert.equal(studentMember.unread_personal,0,'Sender unread counter must remain 0');
+    assert.equal(teacherMember.unread_personal,1,'Recipient unread counter must increment to 1');
+  }finally{await f.drain();f.close();}
+});
 test('WebSocket connection route ensures profile bootstrap for student without throwing 403',async()=>{
   const student={id:'student_test_1',login:'student1',name:'Student One',role:'USER',groupId:1};
   let inboxConfigured=false;

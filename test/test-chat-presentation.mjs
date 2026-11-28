@@ -215,5 +215,45 @@ test('chatReceiptMarks runs cleanly in bare context without data or account glob
   assert.equal(res.read,true);
   assert.equal(res.memberCount,1);
 });
+test('chatSnapshotRooms accepts updated server room with 0 unread when revision is higher',()=>{
+  const code=extractFunction(source,'chatSnapshotRooms')+'\nchatSnapshotRooms';
+  const snapshotRooms=runInNewContext(code,{Map});
+  const current=[{id:'room:1',revision:1,unread:{personal:72,learning:0}}];
+  const incoming=[{id:'room:1',revision:2,unread:{personal:0,learning:0}}];
+  const res=snapshotRooms(current,incoming);
+  assert.equal(res[0].revision,2);
+  assert.deepEqual(res[0].unread,{personal:0,learning:0});
+});
+test('upsertRoom preserves incoming unread count when chat is closed (!active() && !miniActive())',()=>{
+  const code=[
+    extractFunction(source,'chatUnreadMerge'),
+    extractFunction(source,'upsertRoom'),
+  ].join('\n')+'\n({ upsertRoom })';
+  const data={rooms:[{id:'room:1',revision:1,unread:{personal:0,learning:0}}]};
+  let activeState=false;
+  let miniActiveState=false;
+  const context={
+    data,
+    room:'room:1',
+    kind:'personal',
+    active:()=>activeState,
+    miniActive:()=>miniActiveState,
+    Boolean,
+    Math,
+    Object,
+  };
+  const {upsertRoom}=runInNewContext(code,context);
+
+  // When incoming message arrives while chat is closed:
+  upsertRoom({id:'room:1',revision:2,unread:{personal:1,learning:0}});
+  assert.equal(data.rooms[0].unread.personal,1,'Unread count must be preserved when chat is closed');
+
+  // When chat becomes active, subsequent room update marks it 0:
+  activeState=true;
+  upsertRoom({id:'room:1',revision:3,unread:{personal:1,learning:0}});
+  assert.equal(data.rooms[0].unread.personal,0,'Unread count must be reset when room is active in open chat');
+});
+
+
 
 

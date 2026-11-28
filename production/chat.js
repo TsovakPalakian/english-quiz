@@ -45,20 +45,38 @@
       .map((s) => s[0])
       .join('')
       .toUpperCase();
-  const avatar = (name, group = false, subject = '') =>
-    '<span class="chat-avatar"' +
-    (subject
-      ? ' data-avatar-subject="' +
-        escape(subject) +
-        '" data-avatar-name="' +
-        escape(name) +
-        '" data-avatar-group="' +
-        group +
-        '"'
-      : '') +
-    '>' +
-    (group ? icon('users-round') : escape(initials(name))) +
-    '</span>';
+  const avatar = (name, group = false, subject = '') => {
+    let cachedUrl = '';
+    if (subject && !group) {
+      const sid = String(subject);
+      const cid = Number.isFinite(Number(sid)) && sid.trim() !== '' ? String(Number(sid)) : sid;
+      try {
+        cachedUrl = (typeof profileViews !== 'undefined' && (profileViews[sid]?.avatarUrl || (cid !== sid ? profileViews[cid]?.avatarUrl : ''))) ||
+          localStorage.getItem('enquiz-user-avatar:' + sid) ||
+          (cid !== sid ? localStorage.getItem('enquiz-user-avatar:' + cid) : '') || '';
+      } catch {}
+    }
+    const hasPhoto = Boolean(cachedUrl && cachedUrl.startsWith('/api/messages/avatar?'));
+    return (
+      '<span class="chat-avatar' + (hasPhoto ? ' has-avatar-photo' : '') + '"' +
+      (subject
+        ? ' data-avatar-subject="' +
+          escape(subject) +
+          '" data-avatar-name="' +
+          escape(name) +
+          '" data-avatar-group="' +
+          group +
+          '"'
+        : '') +
+      '>' +
+      (hasPhoto
+        ? '<img src="' + escape(cachedUrl) + '" alt="' + escape(name || 'Avatar') + '">'
+        : group
+          ? icon('users-round')
+          : escape(initials(name))) +
+      '</span>'
+    );
+  };
   let profileViews = Object.create(null),
     profileRequested = new Set(),
     profileFrame = 0,
@@ -1000,10 +1018,10 @@
           timeline.replaceChildren();
           paintRooms();
         }
-        if (active() && room) {
+        if ((active() || miniActive()) && room) {
           if (reconnect || state()?.loaded) history({ refresh: true }).catch((error) => status(error.message));
           else history().catch((error) => status(error.message));
-        } else if (active() && !room) {
+        } else if ((active() || miniActive()) && !room) {
           let saved;
           try {
             saved = sessionStorage.getItem('enquiz-chat-room:' + account);
@@ -1059,7 +1077,7 @@
     if (!row) return;
     const old = data.rooms.find((r) => r.id === row.id);
     if (old && (old.revision || 0) > (row.revision || 0)) return;
-    const isCurrent = Boolean(row.id && row.id === room);
+    const isCurrent = Boolean(row.id && row.id === room && (active() || miniActive()));
     if (old) {
       const unread = chatUnreadMerge(old.unread, row.unread, old.revision, row.revision, isCurrent);
       Object.assign(old, row);
@@ -1374,10 +1392,15 @@
     const face = el('msgRoomAvatar'),
       subject = selected ? (isGroupChat(selected) ? selected.id : selected.peerId) : '',
       name = selected?.title || 'Messages';
-    if (face.dataset.avatarSubject !== subject || face.dataset.avatarName !== name) {
+    if (selected && (face.dataset.avatarSubject !== subject || face.dataset.avatarName !== name)) {
       face.innerHTML = isGroupChat(selected) ? icon('users-round') : escape(initials(name));
       face.dataset.avatarSubject = subject;
       face.dataset.avatarName = name;
+      delete face.dataset.avatarState;
+    } else if (!selected && !room && (face.dataset.avatarSubject || face.dataset.avatarName !== name)) {
+      face.innerHTML = icon('users-round');
+      face.dataset.avatarSubject = '';
+      face.dataset.avatarName = 'Messages';
       delete face.dataset.avatarState;
     }
     const requestWait = chatRequestWait(selected?.access, account);
@@ -1605,7 +1628,7 @@
         else cache.rows.push(event.message);
         cache.rows.sort((a, b) => a.id - b.id);
       }
-      if (active() && room === event.room.id && kind === event.message.category) {
+      if ((active() || miniActive()) && room === event.room.id && kind === event.message.category) {
         const wasBottom = bottom();
         if (cache?.loaded) mergeNode(event.message);
         else history().catch((error) => status(error.message));
@@ -1639,7 +1662,7 @@
         for (const message of cache.rows)
           if (isOwnMessage(message)) {
             Object.assign(message, chatReceiptMarks(message.id, event.receipt.readers, myAccountId(), isGroupChat(event.room)));
-            if (active() && room === event.room.id && kind === c) mergeNode(message);
+            if ((active() || miniActive()) && room === event.room.id && kind === c) mergeNode(message);
           }
     }
     if (event.room && event.type === 'room') {
@@ -2389,8 +2412,12 @@
       timeline.append(node);
       timelineResize.observe(node);
     }
+    const existingAvatar = node.querySelector('.msg-sender-avatar');
     if (node.innerHTML !== html) {
       node.innerHTML = html;
+      if (existingAvatar) {
+        node.insertAdjacentElement('afterbegin', existingAvatar);
+      }
     }
     node.className =
       'msg-message' +
@@ -2710,11 +2737,11 @@
   function markRead(force = false, roomId = room, category = kind) {
     if (
       !ready ||
-      !active() ||
+      (!active() && !miniActive()) ||
       !roomId ||
       document.visibilityState !== 'visible' ||
-      rightMode === 'search' ||
-      (!force && innerWidth <= 700 && prefs.left)
+      (active() && rightMode === 'search') ||
+      (!force && active() && innerWidth <= 700 && prefs.left)
     )
       return;
     const current = data.rooms.find((item) => item.id === roomId);
@@ -7215,7 +7242,8 @@
 
   function syncPeerToWidgets() {
     const r = data.rooms.find((item) => item.id === room);
-    const title = r ? roomTitle(r) : 'Teacher';
+    if (!r && room) return;
+    const title = r ? roomTitle(r) : 'Messages';
     const initialsText = cleanInitials(title);
     const dock = el('chatDockWidget');
     if (dock) {
@@ -7232,6 +7260,17 @@
       if (miniTitle) miniTitle.textContent = title;
       syncMiniTimeline();
     }
+  }
+
+  function syncMiniIcons(root) {
+    const target = root || el('chatMiniWindow');
+    if (!target) return;
+    window.lucide?.createIcons({ nameAttr: 'data-chat-icon', root: target });
+    window.lucide?.createIcons({ nameAttr: 'data-lucide', root: target });
+    target.querySelectorAll('svg[data-chat-icon], svg[data-lucide]').forEach((node) => {
+      node.removeAttribute('data-chat-icon');
+      node.removeAttribute('data-lucide');
+    });
   }
 
   const miniAudioSet = new WeakSet();
@@ -7254,6 +7293,7 @@
           btn.innerHTML = icon(isPaused ? 'play' : 'pause');
           btn.setAttribute('aria-label', isPaused ? 'Play audio' : 'Pause audio');
           btn.title = isPaused ? 'Play audio' : 'Pause audio';
+          syncMiniIcons(btn);
           icons();
         }
         if (dur) {
@@ -7286,6 +7326,7 @@
       video.removeAttribute('loop');
       video.preload = 'auto';
       const bubble = video.parentElement;
+      const id = bubble?.dataset.fileId || '';
       const cover = document.createElement('canvas');
       cover.className = 'chat-mini-video-cover';
       cover.width = 240;
@@ -7294,6 +7335,20 @@
       video.after(cover);
       const context = cover.getContext('2d');
       if (!context) return;
+      let painted = false;
+      const poster = (typeof videoPosters !== 'undefined' && id) ? videoPosters.get(id) : null;
+      if (poster) {
+        video.poster = poster;
+        const img = new Image();
+        img.onload = () => {
+          if (!painted) {
+            context.drawImage(img, 0, 0, 240, 240);
+            painted = true;
+            bubble.classList.add('has-video-frame');
+          }
+        };
+        img.src = poster;
+      }
       const staging = document.createElement('canvas');
       staging.width = 240;
       staging.height = 240;
@@ -7336,6 +7391,7 @@
             if (black) return;
           }
           context.drawImage(staging, 0, 0);
+          painted = true;
           bubble.classList.add('has-video-frame');
         } catch {}
       };
@@ -7349,8 +7405,20 @@
           callback = requestAnimationFrame(loop);
         }
       };
+      const syncPlayState = () => {
+        const isPaused = video.paused;
+        bubble.classList.toggle('is-playing', !isPaused);
+        const playBtn = bubble.querySelector('[data-mini-round-play]');
+        if (playBtn) {
+          playBtn.innerHTML = icon(isPaused ? 'play' : 'pause');
+          playBtn.setAttribute('aria-label', isPaused ? 'Play video' : 'Pause video');
+          playBtn.title = isPaused ? 'Play video' : 'Pause video';
+          syncMiniIcons(playBtn);
+        }
+      };
       video.addEventListener('play', () => {
         restarting = false;
+        syncPlayState();
         loop();
       });
       video.addEventListener('pause', () => {
@@ -7358,12 +7426,23 @@
           if ('cancelVideoFrameCallback' in video) video.cancelVideoFrameCallback(callback);
           else cancelAnimationFrame(callback);
         }
+        syncPlayState();
+      });
+      video.addEventListener('loadeddata', () => {
+        draw();
+        syncPlayState();
+      });
+      video.addEventListener('canplay', () => {
+        draw();
+        syncPlayState();
       });
       video.addEventListener('seeked', () => {
         restarting = false;
         draw();
       });
       video.addEventListener('ended', restart);
+      syncPlayState();
+      draw();
       video.play().catch(() => {});
     });
   }
@@ -7372,7 +7451,7 @@
     const miniTl = el('miniTimeline');
     if (!miniTl || el('chatMiniWindow')?.hidden) return;
     const r = data.rooms.find((item) => item.id === room);
-    const peerInitials = cleanInitials(r ? roomTitle(r) : 'Teacher');
+    const peerInitials = cleanInitials(r ? roomTitle(r) : (el('miniRoomTitle')?.textContent || ''));
     const msgs = timeline.querySelectorAll('.msg-message');
     if (!msgs.length) {
       miniTl.innerHTML = '<p style="color:var(--mute);font-size:12px;text-align:center;margin:auto;">No messages yet</p>';
@@ -7399,6 +7478,9 @@
         '<video src="' + src + '" autoplay muted loop playsinline preload="auto"></video>' +
         '<button type="button" class="chat-round-sound" data-mini-round-sound aria-label="Enable sound" title="Enable sound" aria-pressed="false">' +
         icon('volume-x') +
+        '</button>' +
+        '<button type="button" class="chat-round-play" data-mini-round-play aria-label="Play video" title="Play video">' +
+        icon('play') +
         '</button>' +
         '</div>';
     };
@@ -7548,6 +7630,7 @@
     miniTl.scrollTop = miniTl.scrollHeight;
     watchMiniAudio(miniTl);
     watchMiniRoundVideos(miniTl);
+    syncMiniIcons(miniTl);
   }
 
   function syncMiniAttachments() {
@@ -8215,6 +8298,7 @@
       const roundSoundBtn = event.target.closest('[data-mini-round-sound]');
       if (roundSoundBtn && miniTlEl.contains(roundSoundBtn)) {
         event.preventDefault();
+        event.stopPropagation();
         const bubble = roundSoundBtn.closest('[data-mini-round-video]');
         const video = bubble?.querySelector('video');
         if (!video) return;
@@ -8223,8 +8307,25 @@
         roundSoundBtn.title = video.muted ? 'Enable sound' : 'Mute';
         roundSoundBtn.setAttribute('aria-label', roundSoundBtn.title);
         roundSoundBtn.setAttribute('aria-pressed', String(!video.muted));
+        syncMiniIcons(roundSoundBtn);
         icons();
         video.play().catch(() => {});
+        return;
+      }
+      const roundPlayBtn = event.target.closest('[data-mini-round-play]') || event.target.closest('[data-mini-round-video]');
+      if (roundPlayBtn && miniTlEl.contains(roundPlayBtn)) {
+        event.preventDefault();
+        const bubble = roundPlayBtn.closest('[data-mini-round-video]') || roundPlayBtn;
+        const video = bubble?.querySelector('video');
+        if (!video) return;
+        if (video.paused) {
+          document.querySelectorAll('audio, video').forEach((m) => {
+            if (m !== video && m.closest('#chatMiniWindow')) m.pause();
+          });
+          video.play().catch(() => {});
+        } else {
+          video.pause();
+        }
         return;
       }
     });

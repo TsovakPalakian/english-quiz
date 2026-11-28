@@ -212,7 +212,17 @@ export class ChatRoom extends Store{
           this.set('imported-read-baseline-v3',true);
         }
         this.set('migrated',true);
-        for(const member of this.rows('SELECT * FROM members'))for(const kind of ['personal','learning'])this.sql.exec('UPDATE members SET unread_'+kind+'=? WHERE id=?',body.initial?0:this.one("SELECT COUNT(*) n FROM messages WHERE deleted=0 AND category=? AND sender<>? AND id>? AND (id>? OR category='learning')",kind,member.id,member['read_'+kind],member.joined).n,member.id);
+        for(const member of this.rows('SELECT * FROM members')){
+          const mAuthorIds=new Set([String(member.id),canonicalAccountRef(member.id)].filter(Boolean));
+          for(const kind of ['personal','learning']){
+            let unread=0;
+            if(!body.initial){
+              const unreadRows=this.rows("SELECT sender FROM messages WHERE deleted=0 AND category=? AND id>? AND (id>? OR category='learning')",kind,member['read_'+kind],member.joined);
+              unread=unreadRows.filter(row=>!mAuthorIds.has(row.sender)&&!mAuthorIds.has(canonicalAccountRef(row.sender))).length;
+            }
+            this.sql.exec('UPDATE members SET unread_'+kind+'=? WHERE id=?',unread,member.id);
+          }
+        }
         this.emit('import','room');
       }
     });this.deliver();return {imported:true};
@@ -301,7 +311,11 @@ export class ChatRoom extends Store{
       if(quote!==null)this.set('quote:'+id,quote);
       if(forwarded)this.set('forward:'+id,{source:forwarded.source,origin:forwarded.origin||null,label:forwarded.label,recipientId:forwarded.recipientId||null});
       if(files.length){this.set('files:'+id,files);for(const file of files)this.sql.exec('UPDATE files SET message_id=? WHERE id=?',id,file.id);}
-      this.sql.exec('UPDATE members SET unread_'+kind+'=unread_'+kind+'+1 WHERE active=1 AND id<>?',actor.id);
+      const actorId=String(actor.id),actorCId=canonicalAccountRef(actor.id);
+      for(const m of this.rows('SELECT id FROM members WHERE active=1')){
+        if(m.id===actorId||(actorCId&&canonicalAccountRef(m.id)===actorCId))continue;
+        this.sql.exec('UPDATE members SET unread_'+kind+'=unread_'+kind+'+1 WHERE id=?',m.id);
+      }
       const counts=this.get('counts',{personal:0,learning:0});counts[kind]++;this.set('counts',counts);
       result=this.message(this.one('SELECT * FROM messages WHERE id=?',id),actor.id);
       this.emit('message:'+id,'message',{message:result});
@@ -321,7 +335,13 @@ export class ChatRoom extends Store{
         this.sql.exec('UPDATE messages SET body=?,format=?,edited_ms=? WHERE id=?',this.seal(text,'body'),this.seal(format,'format'),Math.max(Date.now(),row.edited_ms+1),row.id);
       }else if(action==='delete'){
         this.sql.exec('UPDATE messages SET body=\'\',format=NULL,deleted=1 WHERE id=?',row.id);
-        this.sql.exec('UPDATE members SET unread_'+row.category+'=MAX(0,unread_'+row.category+'-1) WHERE id<>? AND read_'+row.category+'<? AND (joined<? OR ?=\'learning\')',row.sender,row.id,row.id,row.category);
+        const senderCId=canonicalAccountRef(row.sender);
+        for(const m of this.rows('SELECT id,joined,read_'+row.category+' read FROM members WHERE active=1')){
+          if(m.id===row.sender||(senderCId&&canonicalAccountRef(m.id)===senderCId))continue;
+          if(m.read<row.id&&(m.joined<row.id||row.category==='learning')){
+            this.sql.exec('UPDATE members SET unread_'+row.category+'=MAX(0,unread_'+row.category+'-1) WHERE id=?',m.id);
+          }
+        }
         const counts=this.get('counts',{personal:0,learning:0});counts[row.category]=Math.max(0,counts[row.category]-1);this.set('counts',counts);
         const next=this.pinIds().filter(id=>id!==row.id);this.set('pins',next);this.set('pinned',next[next.length-1]??null);
       }else if(action==='pin'){
@@ -354,7 +374,10 @@ export class ChatRoom extends Store{
     const last=this.one("SELECT COALESCE(MAX(id),0) id FROM messages WHERE category=? AND id<=? AND (id>? OR category='learning')",kind,through,member.joined).id;
     if(delivered){if(through<=member[column]||last<=member[column])return {read:true,unchanged:true};}
     else{
-      const cursor=Math.max(member[column],last),unread=this.one("SELECT COUNT(*) n FROM messages WHERE deleted=0 AND category=? AND sender<>? AND sender<>? AND id>? AND (id>? OR category='learning')",kind,member.id,String(actor.id),cursor,member.joined).n;
+      const cursor=Math.max(member[column],last);
+      const authorIds=new Set([String(member.id),String(actor.id),canonicalAccountRef(member.id),canonicalAccountRef(actor.id)].filter(Boolean));
+      const unreadRows=this.rows("SELECT sender FROM messages WHERE deleted=0 AND category=? AND id>? AND (id>? OR category='learning')",kind,cursor,member.joined);
+      const unread=unreadRows.filter(row=>!authorIds.has(row.sender)&&!authorIds.has(canonicalAccountRef(row.sender))).length;
       if(cursor===member[column]&&unread===member['unread_'+kind])return {read:true,unchanged:true,room:this.summary(actor.id)};
       this.tx(()=>{
         this.sql.exec('UPDATE members SET '+column+'=?,delivered_'+kind+'=MAX(delivered_'+kind+',?),unread_'+kind+'=? WHERE id=?',cursor,cursor,unread,member.id);
@@ -451,7 +474,7 @@ export class ChatInbox extends Store{
   constructor(ctx,env){super(ctx,env);this.storageKind='inbox';this.sessionDeliveries=new WeakMap();if(env.ACCOUNT_TRANSFER_ROLE==='source'&&this.sql.exec("SELECT name FROM sqlite_master WHERE name='events'").toArray().length)return;this.sql.exec(`CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,data TEXT NOT NULL);CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,event_key TEXT UNIQUE NOT NULL,data TEXT NOT NULL);`);}
   async trusted(request){
     await super.trusted(request);
-    if(this.get('inbox-imported-read-baseline-v1'))return;
+    if(this.get('inbox-imported-read-baseline-v1')&&this.get('inbox-imported-read-baseline-v2'))return;
     let updated=false;
     this.tx(()=>{
       for(const row of this.rows('SELECT id, data FROM rooms')){
@@ -466,6 +489,7 @@ export class ChatInbox extends Store{
         }
       }
       this.set('inbox-imported-read-baseline-v1',true);
+      this.set('inbox-imported-read-baseline-v2',true);
     });
     if(updated)this.broadcast({type:'snapshot',data:this.snapshot()});
   }

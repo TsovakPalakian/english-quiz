@@ -1145,10 +1145,10 @@ img, video, iframe, table { max-width: 100%; }
 .side-foot .btn { justify-content: flex-start; max-width: 100%; white-space: normal; text-align: left; }
 .theme-seg {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
   background: var(--acc-s);
-  padding: 5px;
+  padding: 8px;
   border-radius: 14px;
 }
 .theme-seg button {
@@ -1156,7 +1156,7 @@ img, video, iframe, table { max-width: 100%; }
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 12px 14px;
+  padding: 10px 6px;
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -1165,6 +1165,9 @@ img, video, iframe, table { max-width: 100%; }
   text-align: center;
   line-height: 1.25;
   white-space: normal;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 .theme-seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); }
 .sw {
@@ -1189,7 +1192,7 @@ img, video, iframe, table { max-width: 100%; }
 .veil-line output { color: var(--mute); font-weight: 700; }
 .veil-line input[type="range"] { width: 100%; margin: 0; accent-color: var(--acc); }
 .theme-make-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.theme-name { display: block; }
+.theme-name { display: block; width: 100%; word-break: break-word; overflow-wrap: break-word; }
 .side-foot #themeCycle { width: 100%; box-sizing: border-box; align-items: flex-start; }
 .theme-side { display: flex; flex-direction: column; align-items: flex-start; text-align: left; width: 100%; min-width: 0; }
 .theme-side .theme-kicker,

@@ -44,7 +44,7 @@
         else cache.rows.push(event.message);
         cache.rows.sort((a, b) => a.id - b.id);
       }
-      if (active() && room === event.room.id && kind === event.message.category) {
+      if ((active() || miniActive()) && room === event.room.id && kind === event.message.category) {
         const wasBottom = bottom();
         if (cache?.loaded) mergeNode(event.message);
         else history().catch((error) => status(error.message));
@@ -78,7 +78,7 @@
         for (const message of cache.rows)
           if (isOwnMessage(message)) {
             Object.assign(message, chatReceiptMarks(message.id, event.receipt.readers, myAccountId(), isGroupChat(event.room)));
-            if (active() && room === event.room.id && kind === c) mergeNode(message);
+            if ((active() || miniActive()) && room === event.room.id && kind === c) mergeNode(message);
           }
     }
     if (event.room && event.type === 'room') {
@@ -828,8 +828,12 @@
       timeline.append(node);
       timelineResize.observe(node);
     }
+    const existingAvatar = node.querySelector('.msg-sender-avatar');
     if (node.innerHTML !== html) {
       node.innerHTML = html;
+      if (existingAvatar) {
+        node.insertAdjacentElement('afterbegin', existingAvatar);
+      }
     }
     node.className =
       'msg-message' +
@@ -1149,11 +1153,11 @@
   function markRead(force = false, roomId = room, category = kind) {
     if (
       !ready ||
-      !active() ||
+      (!active() && !miniActive()) ||
       !roomId ||
       document.visibilityState !== 'visible' ||
-      rightMode === 'search' ||
-      (!force && innerWidth <= 700 && prefs.left)
+      (active() && rightMode === 'search') ||
+      (!force && active() && innerWidth <= 700 && prefs.left)
     )
       return;
     const current = data.rooms.find((item) => item.id === roomId);
