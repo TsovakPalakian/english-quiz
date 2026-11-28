@@ -996,6 +996,47 @@ test('ChatRoom calculates read receipts accurately when member IDs are floating-
     assert.equal(histAfter.messages[0].delivered,true);
   }finally{await f.drain();f.close();}
 });
+test('ChatRoom clears unread badge and marks double checkmarks when teacher and student share identical display name',async()=>{
+  const f=fixture();
+  try{
+    await f.boot();
+    const student={id:'2',login:'Tsovak',name:'Tsovak Palakian',role:'USER'};
+    const teacher={id:'1',login:'TsovakDev',name:'Tsovak Palakian',role:'DEVELOPER'};
+    const id=directRoomId(student.id,teacher.id);
+
+    await chatCall(f.env,'CHAT_ROOM',id,'/configure',{room:{id,kind:'direct'},members:[student,teacher]});
+    await chatCall(f.env,'CHAT_ROOM',id,'/import',{initial:true,complete:true,messages:[]});
+    await f.drain();
+
+    // Student sends 3 messages
+    const m1=await chatCall(f.env,'CHAT_ROOM',id,'/send',{actor:student,category:'personal',text:'msg 1',clientKey:'c1'});
+    const m2=await chatCall(f.env,'CHAT_ROOM',id,'/send',{actor:student,category:'personal',text:'msg 2',clientKey:'c2'});
+    const m3=await chatCall(f.env,'CHAT_ROOM',id,'/send',{actor:student,category:'personal',text:'msg 3',clientKey:'c3'});
+    await f.drain();
+
+    // Before reading: Teacher has 3 unread, Student history shows read: false
+    const roomBefore=await chatCall(f.env,'CHAT_ROOM',id,'/summary',{actor:teacher});
+    assert.equal(roomBefore.room.unread.personal,3);
+
+    const histBefore=await chatCall(f.env,'CHAT_ROOM',id,'/history',{actor:student,category:'personal'});
+    assert.equal(histBefore.messages.every(m=>m.read===false),true);
+
+    // Teacher reads messages with full actor object (name: "Tsovak Palakian")
+    const readRes=await chatCall(f.env,'CHAT_ROOM',id,'/read',{actor:teacher,category:'personal',through:m3.message.id});
+    await f.drain();
+
+    // Verify Teacher unread count is reset to 0
+    assert.equal(readRes.room.unread.personal,0);
+
+    const roomAfter=await chatCall(f.env,'CHAT_ROOM',id,'/summary',{actor:teacher});
+    assert.equal(roomAfter.room.unread.personal,0);
+
+    // Verify Student messages now have read: true (double checkmarks)
+    const histAfter=await chatCall(f.env,'CHAT_ROOM',id,'/history',{actor:student,category:'personal'});
+    assert.equal(histAfter.messages.length,3);
+    assert.equal(histAfter.messages.every(m=>m.read===true&&m.delivered===true),true);
+  }finally{await f.drain();f.close();}
+});
 test('ChatInbox baseline v2 normalizes stale unread count 72 to 0 when v1 baseline was already executed',async()=>{
   const f=fixture();
   try{

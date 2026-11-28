@@ -77,9 +77,9 @@ export class ChatRoom extends Store{
   }
   member(actor){
     if(!actor?.id||!this.get('room')?.active)fail(403,'This conversation is unavailable.');
-    const actorId=String(actor.id),actorCId=canonicalAccountRef(actor.id),actorLogin=String(actor.login||''),actorName=String(actor.name||'');
+    const actorId=String(actor.id),actorCId=canonicalAccountRef(actor.id),actorLogin=String(actor.login||'');
     const allMembers=this.rows('SELECT * FROM members WHERE active=1');
-    let row=allMembers.find(m=>m.id===actorId||(actorCId&&canonicalAccountRef(m.id)===actorCId)||(actorLogin&&m.id===actorLogin)||(actorName&&m.name===actorName));
+    let row=allMembers.find(m=>m.id===actorId||(actorCId&&canonicalAccountRef(m.id)===actorCId)||(actorLogin&&m.id===actorLogin));
     if(!row&&staff(actor)&&this.get('room').kind==='group'){
       const last=this.one('SELECT COALESCE(MAX(id),0) id FROM messages').id;
       this.sql.exec('INSERT INTO members(id,name,role,read_personal,read_learning) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET active=1,name=excluded.name,role=excluded.role,joined=0',actorId,publicName(actor),actor.role,last,last);
@@ -91,7 +91,7 @@ export class ChatRoom extends Store{
   settings(account){const acc=String(account),value=this.get('settings:'+acc,{}),legacy=this.one('SELECT muted FROM members WHERE id=?',acc);return {...value,muted:value.muteUntil===undefined?!!legacy?.muted:value.muteUntil===-1||value.muteUntil>Date.now()};}
   summary(account){
     const acc=String(account),cAcc=canonicalAccountRef(acc),allMembers=this.rows('SELECT * FROM members WHERE active=1'),room=this.get('room');
-    const m=allMembers.find(item=>item.id===acc||(cAcc&&canonicalAccountRef(item.id)===cAcc)||item.name===acc);if(!m||!room?.active)return null;
+    const m=allMembers.find(item=>item.id===acc||(cAcc&&canonicalAccountRef(item.id)===cAcc));if(!m||!room?.active)return null;
     const peer=room.kind==='direct'?allMembers.find(item=>item.id!==m.id&&(!cAcc||canonicalAccountRef(item.id)!==cAcc)):null;
     const floor=this.visibilityFloor(m.id,m.joined),settings=this.settings(m.id);
     const last=this.one("SELECT * FROM messages WHERE deleted=0 AND (id>? OR category='learning') ORDER BY id DESC LIMIT 1",floor);
@@ -126,7 +126,7 @@ export class ChatRoom extends Store{
   message(row,account){
     const acc=String(account),cAcc=canonicalAccountRef(acc);
     const allMembers=this.rows('SELECT * FROM members WHERE active=1');
-    const member=allMembers.find(item=>item.id===acc||(cAcc&&canonicalAccountRef(item.id)===cAcc)||item.name===acc);
+    const member=allMembers.find(item=>item.id===acc||(cAcc&&canonicalAccountRef(item.id)===cAcc));
     const memberId=member?member.id:acc,cMemberId=canonicalAccountRef(memberId);
     const authorIds=new Set([acc,cAcc,memberId,cMemberId].filter(Boolean));
     const cursors=allMembers.filter(item=>!authorIds.has(item.id)&&!authorIds.has(canonicalAccountRef(item.id))).map(item=>({read:item['read_'+row.category]||0,delivered:item['delivered_'+row.category]||0}));
@@ -384,7 +384,8 @@ export class ChatRoom extends Store{
         if(cursor>member[column]){
           const readers=this.rows('SELECT id,read_'+kind+' read,delivered_'+kind+' delivered FROM members WHERE active=1');
           const senders=this.rows('SELECT DISTINCT sender FROM messages WHERE category=? AND id>? AND id<=?',kind,member[column],cursor).map(m=>m.sender);
-          const recipients=new Set([member.id,canonicalAccountRef(member.id),...senders,...senders.map(canonicalAccountRef)].filter(Boolean));
+          const direct=this.get('room')?.kind==='direct';
+          const recipients=direct?new Set(readers.map(r=>r.id)):new Set([member.id,canonicalAccountRef(member.id),...senders,...senders.map(canonicalAccountRef)].filter(Boolean));
           this.emit('read:'+member.id+':'+kind+':'+cursor,'receipt',{receipt:{category:kind,readers}},recipients);
         }else this.emit('read:'+member.id+':'+kind+':'+cursor+':unread:'+this.get('revision',0),'room',{},new Set([member.id]));
       });this.deliver();return {read:true,room:this.summary(member.id)};
@@ -393,7 +394,8 @@ export class ChatRoom extends Store{
       this.sql.exec('UPDATE members SET '+column+'=? WHERE id=?',last,member.id);
       const readers=this.rows('SELECT id,read_'+kind+' read,delivered_'+kind+' delivered FROM members WHERE active=1');
       const senders=this.rows('SELECT DISTINCT sender FROM messages WHERE category=? AND id>? AND id<=?',kind,member[column],last).map(m=>m.sender);
-      const recipients=new Set([member.id,canonicalAccountRef(member.id),...senders,...senders.map(canonicalAccountRef)].filter(Boolean));
+      const direct=this.get('room')?.kind==='direct';
+      const recipients=direct?new Set(readers.map(r=>r.id)):new Set([member.id,canonicalAccountRef(member.id),...senders,...senders.map(canonicalAccountRef)].filter(Boolean));
       this.emit('delivered:'+member.id+':'+kind+':'+last,'receipt',{receipt:{category:kind,readers}},recipients);
     });this.deliver();return {read:true,room:this.summary(member.id)};
   }
