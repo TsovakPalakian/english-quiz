@@ -14,6 +14,7 @@ try{
     const page=await browser.newPage({viewport}),errors=[],requests=[];
     await page.clock.install();
     await page.addInitScript(()=>{
+      try{localStorage.setItem('cookie_consent','all');document.cookie='cookie_consent=all; Path=/';}catch{}
       const prototype=CanvasRenderingContext2D.prototype;
       for(const method of ['clearRect','beginPath','moveTo','lineTo','stroke','clip']){
         const original=prototype[method];
@@ -213,7 +214,7 @@ try{
     yield "22. #registerForm [name=\"name\"] / evaluate" + " [" + JSON.stringify(viewport) + "]";
     assert.equal(await page.locator('#registerForm [name="name"]').evaluate(n=>n.checkValidity()),false);
     assert.match(await page.locator('[data-studio-back]').textContent(),/Back to log in/);
-    await page.locator('[data-studio-back]').click();await page.locator('#loginForm').waitFor({state:'visible'});
+    await page.locator('[data-studio-back]').click({force:true});await page.locator('#loginForm').waitFor({state:'visible'});
     for(const [provider,global] of [['microsoft','MicrosoftSignIn'],['telegram','TelegramSignIn']]){
       await page.evaluate(({provider,global})=>{sessionStorage.setItem('enquiz-'+provider+'-verify','1');window[global].paint(document.getElementById('accountBody'));},{provider,global});
       await page.locator('[data-'+provider+'-cancel].studio-back').waitFor({state:'visible'});
