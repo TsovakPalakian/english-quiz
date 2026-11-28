@@ -1148,13 +1148,14 @@
   }
   function acknowledgeSnapshot() {
     for (const r of data.rooms) if (r.lastMessage) ack('delivered', r.id, r.lastMessage.category, r.lastMessage.id);
-    markRead();
+    if ((active() || miniActive()) && room) markRead();
   }
   function markRead(force = false, roomId = room, category = kind) {
     if (
       !ready ||
       (!active() && !miniActive()) ||
       !roomId ||
+      roomId !== room ||
       document.visibilityState !== 'visible' ||
       (active() && rightMode === 'search') ||
       (!force && active() && innerWidth <= 700 && prefs.left)

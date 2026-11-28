@@ -1110,8 +1110,9 @@
     });
     document.querySelectorAll('.side nav [data-msg-open], .tabbar [data-msg-open]').forEach((button) => {
       const base = 'Messages';
-      const text = button.childNodes[button.childNodes.length - 1];
-      if (text && text.nodeType === 3) text.textContent = base + (data.total ? ' · ' + data.total : '');
+      const text = Array.from(button.childNodes).reverse().find((n) => n.nodeType === 3);
+      if (text) text.textContent = base + (data.total ? ' · ' + data.total : '');
+      else button.append(document.createTextNode(base + (data.total ? ' · ' + data.total : '')));
     });
     section.querySelectorAll('[data-msg-category]').forEach((button) => {
       const c = button.dataset.msgCategory;
@@ -2732,13 +2733,14 @@
   }
   function acknowledgeSnapshot() {
     for (const r of data.rooms) if (r.lastMessage) ack('delivered', r.id, r.lastMessage.category, r.lastMessage.id);
-    markRead();
+    if ((active() || miniActive()) && room) markRead();
   }
   function markRead(force = false, roomId = room, category = kind) {
     if (
       !ready ||
       (!active() && !miniActive()) ||
       !roomId ||
+      roomId !== room ||
       document.visibilityState !== 'visible' ||
       (active() && rightMode === 'search') ||
       (!force && active() && innerWidth <= 700 && prefs.left)

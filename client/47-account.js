@@ -203,6 +203,9 @@
           paintGuestAccess();
           paintThemeSegs();
           startAccountPull();
+          if (typeof window.ensureMessages === 'function' && !window.MessagesReady) {
+            window.ensureMessages().catch(() => {});
+          }
           const lessonsReady = lmPullFromServer();
           if (syncQueue.length) scheduleStateSave();
           if (pendingId && data.user && (data.user.role === "DEVELOPER" || (data.user.role === "ADMIN" && pendingRole === "USER"))) openStudentPages({ id: pendingId, login: pendingLogin, role: pendingRole, email: pendingEmail, name: pendingName });

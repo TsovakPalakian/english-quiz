@@ -126,6 +126,9 @@ body.chat-active #selpop{z-index:1300}
 .msg-receipt.is-sent,.msg-receipt.is-delivered{color:#8c9ba5}
 .msg-receipt.is-read,.msg-receipt.is-read-some{color:#248bda}
 #messages .msg-receipt svg{width:15px;height:15px;display:block;stroke-width:2.2}
+.chat-mini-window .msg-receipt svg{width:15px;height:15px;display:block;stroke-width:2.2}
+.msg-receipt.is-delivered svg{color:#8c9ba5}
+.msg-receipt.is-read svg{color:#248bda}
 #messages .msg-quote{display:block;width:100%;text-align:left;border-left:2px solid var(--acc);padding:6px 8px;background:var(--acc-s);border-radius:4px;margin:5px 0;max-width:100%;overflow-wrap:anywhere;font-size:12px}
 .msg-quote b{display:block;color:var(--acc)}
 .msg-message.is-focused{outline:2px solid var(--acc);outline-offset:2px}

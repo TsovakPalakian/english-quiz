@@ -50,8 +50,9 @@
     });
     document.querySelectorAll('.side nav [data-msg-open], .tabbar [data-msg-open]').forEach((button) => {
       const base = 'Messages';
-      const text = button.childNodes[button.childNodes.length - 1];
-      if (text && text.nodeType === 3) text.textContent = base + (data.total ? ' · ' + data.total : '');
+      const text = Array.from(button.childNodes).reverse().find((n) => n.nodeType === 3);
+      if (text) text.textContent = base + (data.total ? ' · ' + data.total : '');
+      else button.append(document.createTextNode(base + (data.total ? ' · ' + data.total : '')));
     });
     section.querySelectorAll('[data-msg-category]').forEach((button) => {
       const c = button.dataset.msgCategory;
