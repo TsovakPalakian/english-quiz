@@ -714,7 +714,9 @@ html[data-theme="almond"] #messages,html[data-theme="user"] #messages{background
 .chat-mini-composer .text-color-rich:focus{border-color:var(--acc)!important}
 .chat-mini-composer .text-color-rich[hidden]{display:none!important}
 .chat-mini-composer .text-color-rich[data-placeholder]:empty::before{content:attr(data-placeholder);color:var(--mute);pointer-events:none}
+.chat-mini-composer .text-color-rich:focus[data-placeholder]:empty::before{content:""!important}
 .chat-mini-textarea:focus{border-color:var(--acc)!important}
+.chat-mini-textarea:focus::placeholder{color:transparent!important}
 .chat-mini-tools-row{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:28px}
 .chat-mini-tools-left,.chat-mini-tools-right{display:flex;align-items:center;gap:6px}
 .chat-mini-tool-btn{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;border:0;background:transparent;color:var(--mute);cursor:pointer;padding:0;transition:background .15s,color .15s}

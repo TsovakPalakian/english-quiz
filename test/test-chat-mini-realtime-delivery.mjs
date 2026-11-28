@@ -29,6 +29,22 @@ test('Unit & Contract: Chat bundle integrates miniActive checks for real-time de
     chatJs.includes('(active() || miniActive()) && room'),
     'Snapshot handler must refresh history if miniActive() is true'
   );
+  // Verify receipt handler triggers syncMiniTimeline()
+  assert.ok(
+    chatJs.includes('if (miniActive() && room === event.room.id && kind === c && typeof syncMiniTimeline === \'function\')'),
+    'Receipt handler must sync mini timeline when miniActive() is true'
+  );
+  // Verify miniTimelineObserver observes attributes
+  assert.ok(
+    chatJs.includes("attributeFilter: ['class', 'aria-label']"),
+    'miniTimelineObserver must observe class and aria-label attributes'
+  );
+  // Verify focused placeholder transparency in CSS
+  const chatCss = fs.readFileSync(path.join(rootDir, 'production/chat.css'), 'utf8');
+  assert.ok(
+    chatCss.includes('.chat-mini-textarea:focus::placeholder{color:transparent!important}'),
+    'chat.css must hide placeholder on textarea:focus'
+  );
 });
 
 test('Functional & Visual: Real-time message delivery and receipts in mini chat across themes', async () => {
@@ -254,6 +270,17 @@ test('Functional & Visual: Real-time message delivery and receipts in mini chat 
       const receipt = ownRows.first().locator('.chat-mini-receipt');
       const isReadCls = await receipt.evaluate(node => node.classList.contains('is-read'));
       assert.equal(isReadCls, true, 'Receipt must update to .is-read on delivery confirmation');
+
+      // 4. Test composer focus: verify placeholder transparency on focus
+      await page.focus('#miniInput');
+      const placeholderColor = await page.evaluate(() => {
+        const input = document.getElementById('miniInput');
+        return window.getComputedStyle(input, '::placeholder').color;
+      });
+      assert.ok(
+        placeholderColor === 'transparent' || placeholderColor.includes('rgba(0, 0, 0, 0)') || placeholderColor === 'rgba(0, 0, 0, 0)',
+        'Placeholder must be transparent when input is focused'
+      );
 
       await page.close();
     }

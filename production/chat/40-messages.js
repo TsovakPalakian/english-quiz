@@ -80,6 +80,9 @@
             Object.assign(message, chatReceiptMarks(message.id, event.receipt.readers, myAccountId(), isGroupChat(event.room)));
             if ((active() || miniActive()) && room === event.room.id && kind === c) mergeNode(message);
           }
+      if (miniActive() && room === event.room.id && kind === c && typeof syncMiniTimeline === 'function') {
+        syncMiniTimeline();
+      }
     }
     if (event.room && event.type === 'room') {
       membersCache.delete(event.room.id);

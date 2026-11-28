@@ -1665,6 +1665,9 @@
             Object.assign(message, chatReceiptMarks(message.id, event.receipt.readers, myAccountId(), isGroupChat(event.room)));
             if ((active() || miniActive()) && room === event.room.id && kind === c) mergeNode(message);
           }
+      if (miniActive() && room === event.room.id && kind === c && typeof syncMiniTimeline === 'function') {
+        syncMiniTimeline();
+      }
     }
     if (event.room && event.type === 'room') {
       membersCache.delete(event.room.id);
@@ -7684,6 +7687,7 @@
     syncPeerToWidgets();
     syncMiniAttachments();
     autoFitMiniInput();
+    if (typeof scheduleRead === 'function') scheduleRead();
   }
 
   function restoreDockFromMini() {
@@ -8040,6 +8044,10 @@
       syncMiniFromRich();
     });
 
+    miniRich.addEventListener('focus', () => {
+      if (typeof scheduleRead === 'function') scheduleRead();
+    });
+
     miniRich.addEventListener('keydown', async (event) => {
       if (event.key !== 'Enter') return;
       if (prefs.enter === false || event.shiftKey || event.isComposing || event.keyCode === 229) return;
@@ -8274,6 +8282,9 @@
 
   const miniTlEl = el('miniTimeline');
   if (miniTlEl) {
+    miniTlEl.addEventListener('scroll', () => {
+      if (typeof scheduleRead === 'function') scheduleRead();
+    });
     miniTlEl.addEventListener('click', (event) => {
       const button = event.target.closest('[data-photo-preview]');
       if (button && miniTlEl.contains(button)) {
@@ -8339,7 +8350,7 @@
     }
   });
   if (timeline) {
-    miniTimelineObserver.observe(timeline, { childList: true, subtree: true });
+    miniTimelineObserver.observe(timeline, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-label'] });
   }
 
   async function submitMiniMessage() {
@@ -8387,6 +8398,9 @@
   if (miniInput) {
     let miniComposing = false;
     let miniShifted = false;
+    miniInput.addEventListener('focus', () => {
+      if (typeof scheduleRead === 'function') scheduleRead();
+    });
     miniInput.addEventListener('compositionstart', () => { miniComposing = true; });
     miniInput.addEventListener('compositionend', () => { miniComposing = false; });
     miniInput.addEventListener('keydown', async (event) => {
