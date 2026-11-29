@@ -332,8 +332,9 @@
         const sid = selected.peerId;
         const cid = Number.isFinite(Number(sid)) && String(sid).trim() !== '' ? String(Number(sid)) : sid;
         const peer = profileViews[sid] || (cid !== sid ? profileViews[cid] : null);
+        const presence = typeof getSubjectPresence === 'function' ? getSubjectPresence(sid, peer) : null;
         el('msgRoomSubtitle').dataset.presenceSubject = sid;
-        el('msgRoomSubtitle').textContent = peer ? (peer.online ? 'Online' : 'Offline') : 'Online';
+        el('msgRoomSubtitle').textContent = presence?.label || (peer ? (peer.online ? 'Online' : 'Offline') : 'Online');
       }
     } else {
       delete el('msgRoomSubtitle').dataset.presenceSubject;
@@ -509,8 +510,12 @@
     if (alertSeen.has(id)) return;
     alertSeen.add(id);
     if (alertSeen.size > 500) alertSeen.delete(alertSeen.values().next().value);
-    const userStatus = typeof getUserStatus === 'function' ? getUserStatus() : (typeof window.getUserStatus === 'function' ? window.getUserStatus() : null);
+    let userStatus = typeof getUserStatus === 'function' ? getUserStatus() : (typeof window.getUserStatus === 'function' ? window.getUserStatus() : null);
+    if (!userStatus) {
+      try { userStatus = localStorage.getItem('lumiscia-user-status'); } catch {}
+    }
     if (userStatus === 'in_class' && event.message?.category !== 'learning') return;
+    if (userStatus === 'away' && event.message?.category !== 'learning') return;
     if (
       !isNew ||
       mutedChat(event.room) ||
@@ -536,3 +541,4 @@
       else sounds?.play();
     } catch {}
   }
+  window.messageSound = messageSound;

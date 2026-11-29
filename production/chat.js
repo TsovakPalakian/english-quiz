@@ -435,6 +435,50 @@
           '"></span></div>',
       );
   }
+  function getSubjectPresence(id, p) {
+    const sid = String(id || p?.id || '');
+    const cid = Number.isFinite(Number(sid)) && sid.trim() !== '' ? String(Number(sid)) : sid;
+    const myId = String(account || signedIn()?.id || '');
+    const isMe = !!(sid && (sid === myId || (cid && cid === myId)));
+
+    let status = p?.status || '';
+    if (!status && sid) {
+      try {
+        status = localStorage.getItem('lumiscia-user-status:' + sid) ||
+          (cid !== sid ? localStorage.getItem('lumiscia-user-status:' + cid) : '') || '';
+      } catch {}
+    }
+    if (!status && isMe) {
+      if (typeof getUserStatus === 'function') status = getUserStatus();
+      else if (typeof window.getUserStatus === 'function') status = window.getUserStatus();
+      else {
+        try { status = localStorage.getItem('lumiscia-user-status') || ''; } catch {}
+      }
+    }
+    if (!status && !p && isMe) status = 'online';
+
+    if (!status && (p?.role === 'Teacher' || p?.teacher) && typeof isLessonActive === 'function' && isLessonActive()) {
+      status = 'in_class';
+    }
+
+    const isOnline = p ? !!p.online : (isMe ? true : false);
+    if (!status) {
+      status = isOnline ? 'online' : 'offline';
+    }
+
+    if (status === 'in_class') {
+      return { status: 'in_class', className: ' is-in_class', label: 'In class', title: 'In Class' };
+    }
+    if (status === 'away') {
+      return { status: 'away', className: ' is-away', label: 'Away', title: 'Away' };
+    }
+    if (status === 'offline' || !isOnline) {
+      return { status: 'offline', className: '', label: 'Offline', title: 'Offline' };
+    }
+    return { status: 'online', className: ' is-online', label: 'Online', title: 'Online' };
+  }
+  window.getSubjectPresence = getSubjectPresence;
+
   function paintProfiles() {
     document.querySelectorAll('[data-avatar-subject]').forEach((node) => {
       const id = node.dataset.avatarSubject;
@@ -447,7 +491,8 @@
       const p = profileViews[id] || (cid !== id ? profileViews[cid] : null),
         group = id.startsWith('group:'),
         url = (p?.avatarUrl?.startsWith('/api/messages/avatar?') ? p.avatarUrl : '') || (cachedUrl?.startsWith('/api/messages/avatar?') ? cachedUrl : ''),
-        state = url + '|' + (p ? (p.online ? 'online' : 'offline') : 'unknown') + '|' + node.dataset.avatarName;
+        presence = getSubjectPresence(id, p),
+        state = url + '|' + presence.status + '|' + node.dataset.avatarName;
       if (
         node.dataset.avatarState === state &&
         (!p || group || node.querySelector('.chat-presence')) &&
@@ -462,14 +507,14 @@
           : group
             ? icon('users-round')
             : escape(initials(node.dataset.avatarName))) +
-        (!group && p
+        (!group && (p || presence.className)
           ? '<span class="chat-presence' +
-            (p.online ? ' is-online' : '') +
+            presence.className +
             '" aria-label="' +
-            (p.online ? 'Online' : 'Offline') +
+            escape(presence.title) +
             '"></span>'
           : '');
-      node.title = group ? 'Group photo' : p ? (p.online ? 'Online' : 'Offline') : 'Status unavailable';
+      node.title = group ? 'Group photo' : p ? presence.title : (presence.title || 'Status unavailable');
       node.classList.toggle('has-avatar-photo', !!url);
       if (url && !node.closest('.brand-account, .user-profile-pill-wrap, .user-profile-pill, .user-profile-popover, [data-mobile-profile-tab]')) {
         node.setAttribute('role', 'button');
@@ -484,7 +529,8 @@
       const id = node.dataset.presenceSubject;
       const cid = Number.isFinite(Number(id)) && String(id).trim() !== '' ? String(Number(id)) : id;
       const p = profileViews[id] || (cid !== id ? profileViews[cid] : null),
-        label = p ? (p.online ? 'Online' : 'Offline') : (node.textContent || 'Status unavailable');
+        presence = getSubjectPresence(id, p),
+        label = presence.label || (p ? (p.online ? 'Online' : 'Offline') : (node.textContent || 'Status unavailable'));
       if (node.textContent !== label) node.textContent = label;
     });
     document.querySelectorAll('[data-profile-details-subject]').forEach((node) => {
@@ -496,6 +542,7 @@
       if (node.innerHTML !== html) node.innerHTML = html;
     });
   }
+  window.paintProfiles = paintProfiles;
   function openAvatar(subject) {
     const cid = Number.isFinite(Number(subject)) && String(subject).trim() !== '' ? String(Number(subject)) : subject;
     const url = profileViews[subject]?.avatarUrl || (cid !== subject ? profileViews[cid]?.avatarUrl : null);
@@ -766,6 +813,18 @@
     if (stickBottom) timeline.scrollTop = timeline.scrollHeight;
   });
   timelineResize.observe(timeline);
+  try {
+    window.addEventListener('storage', (e) => {
+      if (!e || !e.key || e.key.startsWith('lumiscia-user-status')) {
+        paintProfiles();
+        if (typeof paintRooms === 'function') paintRooms();
+      }
+    });
+    window.addEventListener('lumiscia:user-status-changed', () => {
+      paintProfiles();
+      if (typeof paintRooms === 'function') paintRooms();
+    });
+  } catch {}
   function status(text) {
     el('msgStatus').textContent = text;
     el('msgStatus').hidden = !text;
@@ -1394,8 +1453,9 @@
         const sid = selected.peerId;
         const cid = Number.isFinite(Number(sid)) && String(sid).trim() !== '' ? String(Number(sid)) : sid;
         const peer = profileViews[sid] || (cid !== sid ? profileViews[cid] : null);
+        const presence = typeof getSubjectPresence === 'function' ? getSubjectPresence(sid, peer) : null;
         el('msgRoomSubtitle').dataset.presenceSubject = sid;
-        el('msgRoomSubtitle').textContent = peer ? (peer.online ? 'Online' : 'Offline') : 'Online';
+        el('msgRoomSubtitle').textContent = presence?.label || (peer ? (peer.online ? 'Online' : 'Offline') : 'Online');
       }
     } else {
       delete el('msgRoomSubtitle').dataset.presenceSubject;
@@ -1571,8 +1631,12 @@
     if (alertSeen.has(id)) return;
     alertSeen.add(id);
     if (alertSeen.size > 500) alertSeen.delete(alertSeen.values().next().value);
-    const userStatus = typeof getUserStatus === 'function' ? getUserStatus() : (typeof window.getUserStatus === 'function' ? window.getUserStatus() : null);
+    let userStatus = typeof getUserStatus === 'function' ? getUserStatus() : (typeof window.getUserStatus === 'function' ? window.getUserStatus() : null);
+    if (!userStatus) {
+      try { userStatus = localStorage.getItem('lumiscia-user-status'); } catch {}
+    }
     if (userStatus === 'in_class' && event.message?.category !== 'learning') return;
+    if (userStatus === 'away' && event.message?.category !== 'learning') return;
     if (
       !isNew ||
       mutedChat(event.room) ||
@@ -1598,6 +1662,7 @@
       else sounds?.play();
     } catch {}
   }
+  window.messageSound = messageSound;
   function receive(event) {
     if (event.profile) {
       const changed = (profileViews[event.profile.id]?.username || '') !== (event.profile.username || '');

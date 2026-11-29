@@ -22,6 +22,8 @@ body.chat-active #selpop{z-index:1300}
 [data-avatar-subject].has-avatar-photo{cursor:pointer;padding:0}
 [data-avatar-subject]>.chat-presence{position:absolute;right:0;bottom:0;width:12px;height:12px;box-sizing:border-box;border:2px solid var(--card);border-radius:50%;background:var(--muted,#888);pointer-events:none}
 [data-avatar-subject]>.chat-presence.is-online{background:#24d88a;box-shadow:0 0 0 1px rgb(0 0 0 / 18%)}
+[data-avatar-subject]>.chat-presence.is-in_class{background:#f59e0b;box-shadow:0 0 0 1px rgb(0 0 0 / 18%)}
+[data-avatar-subject]>.chat-presence.is-away{background:#94a3b8;box-shadow:0 0 0 1px rgb(0 0 0 / 18%)}
 .account-avatar-row{display:flex;align-items:center;gap:12px;margin:12px 0;flex-wrap:wrap}
 .account-avatar-row .chat-avatar,#admin .chat-avatar{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;flex-shrink:0;border-radius:50%;background:var(--acc);color:var(--on-acc,var(--card));font-size:18px}
 #admin [data-account="user"]{display:flex;align-items:center;gap:12px}

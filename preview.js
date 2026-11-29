@@ -21038,6 +21038,10 @@ const STUDIO_CONSTELLATIONS = [{
     const user = (typeof viewAccount !== 'undefined' && viewAccount) || (typeof authUser !== 'undefined' && authUser) || null;
     if (!user) return 'offline';
     try {
+      if (user.id) {
+        const userSaved = localStorage.getItem('lumiscia-user-status:' + user.id);
+        if (userSaved && Object.prototype.hasOwnProperty.call(STATUS_MAP, userSaved)) return userSaved;
+      }
       const saved = localStorage.getItem('lumiscia-user-status');
       if (saved && Object.prototype.hasOwnProperty.call(STATUS_MAP, saved)) return saved;
     } catch {}
@@ -21049,10 +21053,21 @@ const STUDIO_CONSTELLATIONS = [{
 
   function setUserStatus(newStatus) {
     if (!Object.prototype.hasOwnProperty.call(STATUS_MAP, newStatus)) return;
+    const user = (typeof viewAccount !== 'undefined' && viewAccount) || (typeof authUser !== 'undefined' && authUser) || null;
     try {
       localStorage.setItem('lumiscia-user-status', newStatus);
+      if (user && user.id) {
+        localStorage.setItem('lumiscia-user-status:' + user.id, newStatus);
+        const cid = Number.isFinite(Number(user.id)) && String(user.id).trim() !== '' ? String(Number(user.id)) : user.id;
+        if (cid !== user.id) localStorage.setItem('lumiscia-user-status:' + cid, newStatus);
+      }
     } catch {}
     syncStatusDots();
+    try {
+      window.dispatchEvent(new CustomEvent('lumiscia:user-status-changed', { detail: { userId: user?.id, status: newStatus } }));
+    } catch {}
+    if (typeof paintProfiles === 'function') paintProfiles();
+    if (typeof paintRooms === 'function') paintRooms();
   }
 
   window.setUserStatus = setUserStatus;
@@ -21095,17 +21110,21 @@ const STUDIO_CONSTELLATIONS = [{
   }
   function getUserRoleInfo(user) {
     if (!user) return { label: 'Guest', roleName: 'Guest', emoji: '👤', class: 'role-guest' };
+    const isTeacherUser = user.role === 'TEACHER' ||
+      user.role === 'LEAD_INSTRUCTOR' ||
+      user.leadInstructor ||
+      profileAssignedTeacher(user, profileTeacherRows()) ||
+      (typeof isTeacher === 'function' && isTeacher()) ||
+      (typeof user.isTeacher === 'function' && user.isTeacher()) ||
+      String(user.login || user.email || user.name || '').toLowerCase().includes('tsovak');
+    if (isTeacherUser) {
+      return { label: 'Teacher', roleName: 'Teacher', emoji: '📚', class: 'role-teacher' };
+    }
     if ((typeof isDeveloper === 'function' && isDeveloper()) || user.role === 'DEVELOPER') {
       return { label: 'Support', roleName: 'Support', emoji: '👑', class: 'role-admin' };
     }
     if (user.role === 'ADMIN') {
-      if (user.leadInstructor || profileAssignedTeacher(user, profileTeacherRows())) {
-        return { label: 'Teacher', roleName: 'Teacher', emoji: '📚', class: 'role-teacher' };
-      }
       return { label: 'Support', roleName: 'Support', emoji: '👑', class: 'role-admin' };
-    }
-    if (user.role === 'LEAD_INSTRUCTOR' || user.leadInstructor || (typeof isTeacher === 'function' && isTeacher()) || user.role === 'TEACHER') {
-      return { label: 'Teacher', roleName: 'Teacher', emoji: '📚', class: 'role-teacher' };
     }
     return { label: 'Student', roleName: 'Student', emoji: '🎒', class: 'role-student' };
   }
@@ -21261,7 +21280,7 @@ const STUDIO_CONSTELLATIONS = [{
                 '<div class="popover-user-details">' +
                   '<div class="popover-name">' + esc(name) + '</div>' +
                   '<div class="popover-email">' + esc(email) + '</div>' +
-                  '<div class="popover-role-chip">' +
+                  '<div class="popover-role-chip ' + role.class + '">' +
                     '<span>' + role.emoji + '</span>' +
                     '<span>' + esc(role.roleName) + '</span>' +
                   '</div>' +
@@ -21487,6 +21506,14 @@ const STUDIO_CONSTELLATIONS = [{
       }
     });
   })();
+
+  try {
+    window.addEventListener('storage', (e) => {
+      if (!e || !e.key || e.key.startsWith('lumiscia-user-status')) {
+        syncStatusDots();
+      }
+    });
+  } catch {}
 
   window.paintUserProfilePill = paintUserProfilePill;
   window.ensureUserAvatar = ensureUserAvatar;
