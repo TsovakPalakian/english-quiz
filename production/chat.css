@@ -50,8 +50,8 @@ body.chat-active #selpop{z-index:1300}
 #messages .chat-icon,.chat-dialog .chat-icon{width:36px;height:36px;flex:0 0 36px;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--saas-radius-md,8px);color:var(--saas-text-muted,var(--mute));padding:0;transition:all var(--saas-transition-fast,.15s)}
 #messages .chat-icon:hover,.chat-dialog .chat-icon:hover{background:var(--saas-brand-subtle,var(--acc-s));color:var(--saas-brand,var(--acc))}
 #messages .chat-icon.primary,.chat-dialog .primary{background:var(--saas-brand,var(--acc));color:var(--saas-on-brand,var(--card));border-radius:var(--saas-radius-md,8px)}
-#messages .chat-search-toggle{color:var(--ink);background:var(--acc-s);border:1px solid var(--acc)}
-#messages .chat-search-toggle:hover,#messages .chat-search-toggle:focus-visible{color:var(--on-acc,var(--card));background:var(--acc);border-color:var(--acc)}
+#messages .chat-search-toggle.is-active,#messages .chat-search-toggle[aria-pressed="true"]{color:var(--ink);background:var(--acc-s);border:1px solid var(--acc)}
+#messages .chat-search-toggle.is-active:hover,#messages .chat-search-toggle.is-active:focus-visible,#messages .chat-search-toggle[aria-pressed="true"]:hover,#messages .chat-search-toggle[aria-pressed="true"]:focus-visible{color:var(--on-acc,var(--card));background:var(--acc);border-color:var(--acc)}
 #messages .chat-info-head{position:relative;justify-content:center}
 #messages .chat-info-head h2{flex:1;text-align:center;margin:0;padding:0 40px}
 #messages .chat-info-head #msgHideInfo{position:absolute;right:8px;top:50%;transform:translateY(-50%)}
@@ -103,6 +103,7 @@ body.chat-active #selpop{z-index:1300}
 #messages .msg-message>.msg-sender-avatar{position:absolute;top:0;width:34px;height:34px;font-size:13px;display:flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden;z-index:2}
 #messages .msg-message:not(.is-own)>.msg-sender-avatar{left:-46px;right:auto}
 #messages .msg-message.is-own>.msg-sender-avatar{right:-46px;left:auto}
+#messages .msg-sender-avatar>.chat-presence{display:none!important}
 @media(max-width:700px){#messages .chat-timeline{padding:10px 48px}#messages .msg-message,#messages .msg-message.is-group-message{max-width:85%}}
 #messages .msg-message.is-learning{border-left:3px solid var(--acc);width:100%;max-width:100%;align-self:stretch;box-sizing:border-box}
 .msg-message header{display:flex;gap:8px;align-items:center;color:var(--acc);font-size:12px;margin-bottom:4px}

@@ -1,39 +1,38 @@
-# План устранения зеленых индикаторов онлайна на аватарах сообщений в чате
+# План комплексного исправления отображения чата
 
 > [!WARNING]
 > <span style="color: red; font-weight: bold;">WARNING / ВНИМАНИЕ: СТРОГАЯ ИЗОЛЯЦИЯ СКОУПА</span>
-> Выполняемая задача строго и изолированно затрагивает исключительно отображение аватаров сообщений в ленте чата (`.msg-sender-avatar`), отключая наложение индикатора присутствия `.chat-presence` на исторических репликах.
-> Запрещено модифицировать или задевать смежный функционал: логику WebSocket-соединения, криптографию, статусы в шапке комнаты и списке диалогов, шифрование сообщений, систему биллинга, карточки FSRS, уроки и экзамены. Индикаторы онлайна в списке комнат (`.msg-room`) и в заголовке диалога (`#msgRoomAvatar`, `#miniPeerSelector`) сохраняются без изменений.
+> Выполняемая задача строго и изолированно затрагивает исключительно 3 согласованных элемента:
+> 1. Скрытие индикатора сети на аватарах сообщений в ленте (`.msg-sender-avatar`).
+> 2. Отображение актуального статуса сети («Online» / время визита) в подзаголовке шапки личного чата вместо статичного текста.
+> 3. Нейтральное состояние кнопки поиска в шапке (подсветка активна только при открытой строке поиска).
+> Запрещено модифицировать или задевать смежный функционал: логику WebSocket-соединения, криптографию, отправку сообщений, систему биллинга, карточки FSRS, уроки и экзамены. Индикаторы онлайна в списке комнат (`.msg-room`), заголовке диалога (`#msgRoomAvatar`) и боковой панели (`.chat-rail`) сохраняются без изменений.
 
 ---
 
 ### Утвержденные скриншоты макета (Approved Screenshots)
 
-#### Скриншот 1: Тема Sky — чистые аватары сообщений без индикаторов присутствия
-![Скриншот 1: Тема Sky](file:///Users/tsovakpalakian/PycharmProjects/english-quiz/docs/task-chat-timeline-avatar-presence-screenshot-1-sky.png)
-*Скриншот 1. Аватары в таймлайне не содержат зеленых точек статуса сети; статус онлайна отображается только у живого профиля в шапке и списке комнат.*
+#### Пункт 1 (Утвержден): Аватары реплик в ленте без индикаторов сети
+* **Скриншот 1 (Sky)**: [task-chat-timeline-avatar-presence-screenshot-1-sky.png](file:///Users/tsovakpalakian/PycharmProjects/english-quiz/docs/task-chat-timeline-avatar-presence-screenshot-1-sky.png)
+* **Скриншот 2 (Zoom)**: [task-chat-timeline-avatar-presence-zoom-sky.png](file:///Users/tsovakpalakian/PycharmProjects/english-quiz/docs/task-chat-timeline-avatar-presence-zoom-sky.png)
+*Статус*: 🟩 Утверждено пользователем (`одо`).
 
-#### Скриншот 2: Тема Dark — проверка в темной теме оформления
-![Скриншот 2: Тема Dark](file:///Users/tsovakpalakian/PycharmProjects/english-quiz/docs/task-chat-timeline-avatar-presence-screenshot-2-dark.png)
-*Скриншот 2. Проверка отображения аватаров реплик в темной теме оформления Dark.*
+#### Пункт 2 (Утвержден): Шапка диалога — статус «Online» в подзаголовке
+* **Скриншот 3 (Sky)**: [task-chat-header-subtitle-screenshot-1-sky.png](file:///Users/tsovakpalakian/PycharmProjects/english-quiz/docs/task-chat-header-subtitle-screenshot-1-sky.png)
+* **Скриншот 4 (Zoom)**: [task-chat-header-subtitle-zoom-sky.png](file:///Users/tsovakpalakian/PycharmProjects/english-quiz/docs/task-chat-header-subtitle-zoom-sky.png)
+*Статус*: 🟩 Утверждено пользователем (`одо`).
 
-#### Скриншот 3: Тема Sand — проверка в альтернативной светлой теме
-![Скриншот 3: Тема Sand](file:///Users/tsovakpalakian/PycharmProjects/english-quiz/docs/task-chat-timeline-avatar-presence-screenshot-3-sand.png)
-*Скриншот 3. Проверка адаптации и контрастности в альтернативной светлой теме Sand.*
-
----
-
-## 1. Точная формулировка задачи (Problem Statement)
-
-1. **Текущий дефект**: При генерации аватаров для сообщений в функции `syncDays` вызывается общая функция создания разметки `avatar(...)`, генерирующая атрибут `data-avatar-subject`. В результате глобальный обработчик профилей `paintProfiles()` монтирует внутрь каждого аватара в ленте дочерний элемент `.chat-presence` с классом `.is-online`.
-2. **Изолированное решение**: Исключить появление или скрыть дочерний индикатор присутствия `.chat-presence` для элементов `.msg-sender-avatar` в стилях чата, гарантируя, что маркер онлайна отображается исключительно у живых профилей (в списке диалогов, шапке комнаты и виджетах).
+#### Пункт 3 (Утвержден): Шаблон и стиль кнопки поиска в шапке (нейтральное состояние по умолчанию)
+* **Скриншот 5 (Sky)**: [task-chat-search-toggle-screenshot-1-sky.png](file:///Users/tsovakpalakian/PycharmProjects/english-quiz/docs/task-chat-search-toggle-screenshot-1-sky.png)
+* **Скриншот 6 (Zoom)**: [task-chat-search-toggle-zoom-sky.png](file:///Users/tsovakpalakian/PycharmProjects/english-quiz/docs/task-chat-search-toggle-zoom-sky.png)
+*Статус*: 🟩 Утверждено пользователем (`одо`).
 
 ---
 
-## 2. Контрольный список реализации (Implementation Checklist)
+## 1. Контрольный список реализации
 
-- ⬜ **Этап 1**: Создание документации и фиксация макетов в `docs/`
-- ⬜ **Этап 2**: Изолированная CSS-изоляция правила `.msg-sender-avatar > .chat-presence { display: none !important; }` в стилях чата
-- ⬜ **Этап 3**: Сборка производственных ассетов через `npm run build:preview` и `node ops/build-learning-production-assets.mjs`
-- ⬜ **Этап 4**: Написание модульного и визуального теста на отсутствие `.chat-presence` у аватаров сообщений
-- ⬜ **Этап 5**: Верификация сборки и прохождение целевых тестов
+- 🟩 **Пункт 1**: Шаблон отображения аватаров сообщений в ленте (скрытие зеленых точек на репликах) — реализовано и проверено.
+- 🟩 **Пункт 2**: Функция отображения статуса присутствия в подзаголовке шапки личного чата («Online» вместо «Private conversation») — реализовано и проверено.
+- 🟩 **Пункт 3**: Шаблон и стиль кнопки поиска в шапке диалога (нейтральное состояние по умолчанию) — реализовано и проверено.
+- 🟩 **Этап реализации**: Точечное применение CSS и JS правок выполнено строго в соответствии с утвержденными макетами.
+- 🟩 **Этап верификации**: Сборка производственных ассетов через `npm run build:preview` и `node ops/build-learning-production-assets.mjs` завершилась с кодом 0; целевые тесты успешно пройдены (0 ошибок).

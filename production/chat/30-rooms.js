@@ -324,11 +324,21 @@
       });
     const selected = data.rooms.find((r) => r.id === room);
     el('msgRoomTitle').textContent = selected ? roomTitle(selected) : 'Messages';
-    el('msgRoomSubtitle').textContent = selected
-      ? isGroupChat(selected)
-        ? selected.members + ' members'
-        : 'Private conversation'
-      : 'Choose a conversation';
+    if (selected) {
+      if (isGroupChat(selected)) {
+        delete el('msgRoomSubtitle').dataset.presenceSubject;
+        el('msgRoomSubtitle').textContent = selected.members + ' members';
+      } else {
+        const sid = selected.peerId;
+        const cid = Number.isFinite(Number(sid)) && String(sid).trim() !== '' ? String(Number(sid)) : sid;
+        const peer = profileViews[sid] || (cid !== sid ? profileViews[cid] : null);
+        el('msgRoomSubtitle').dataset.presenceSubject = sid;
+        el('msgRoomSubtitle').textContent = peer ? (peer.online ? 'Online' : 'Offline') : 'Online';
+      }
+    } else {
+      delete el('msgRoomSubtitle').dataset.presenceSubject;
+      el('msgRoomSubtitle').textContent = 'Choose a conversation';
+    }
     if (listMode === 'contacts') el('msgRoomSearch').placeholder = 'Name, email, login or @username';
     const face = el('msgRoomAvatar'),
       subject = selected ? (isGroupChat(selected) ? selected.id : selected.peerId) : '',
@@ -386,6 +396,9 @@
       prefs.right = show;
       el('msgRight').hidden = !show;
       if (show && innerWidth <= 700) panel('left', false);
+      const isSearchActive = !!show && rightMode === 'search';
+      el('msgSearch')?.classList.toggle('is-active', isSearchActive);
+      el('msgSearch')?.setAttribute('aria-pressed', String(isSearchActive));
     }
     savePrefs();
     fitPanels();

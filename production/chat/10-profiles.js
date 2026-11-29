@@ -132,8 +132,10 @@
       if (group && !url) window.lucide?.createIcons({ root: node });
     });
     document.querySelectorAll('[data-presence-subject]').forEach((node) => {
-      const p = profileViews[node.dataset.presenceSubject],
-        label = p ? (p.online ? 'Online' : 'Offline') : 'Status unavailable';
+      const id = node.dataset.presenceSubject;
+      const cid = Number.isFinite(Number(id)) && String(id).trim() !== '' ? String(Number(id)) : id;
+      const p = profileViews[id] || (cid !== id ? profileViews[cid] : null),
+        label = p ? (p.online ? 'Online' : 'Offline') : (node.textContent || 'Status unavailable');
       if (node.textContent !== label) node.textContent = label;
     });
     document.querySelectorAll('[data-profile-details-subject]').forEach((node) => {

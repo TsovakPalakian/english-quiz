@@ -481,8 +481,10 @@
       if (group && !url) window.lucide?.createIcons({ root: node });
     });
     document.querySelectorAll('[data-presence-subject]').forEach((node) => {
-      const p = profileViews[node.dataset.presenceSubject],
-        label = p ? (p.online ? 'Online' : 'Offline') : 'Status unavailable';
+      const id = node.dataset.presenceSubject;
+      const cid = Number.isFinite(Number(id)) && String(id).trim() !== '' ? String(Number(id)) : id;
+      const p = profileViews[id] || (cid !== id ? profileViews[cid] : null),
+        label = p ? (p.online ? 'Online' : 'Offline') : (node.textContent || 'Status unavailable');
       if (node.textContent !== label) node.textContent = label;
     });
     document.querySelectorAll('[data-profile-details-subject]').forEach((node) => {
@@ -1384,11 +1386,21 @@
       });
     const selected = data.rooms.find((r) => r.id === room);
     el('msgRoomTitle').textContent = selected ? roomTitle(selected) : 'Messages';
-    el('msgRoomSubtitle').textContent = selected
-      ? isGroupChat(selected)
-        ? selected.members + ' members'
-        : 'Private conversation'
-      : 'Choose a conversation';
+    if (selected) {
+      if (isGroupChat(selected)) {
+        delete el('msgRoomSubtitle').dataset.presenceSubject;
+        el('msgRoomSubtitle').textContent = selected.members + ' members';
+      } else {
+        const sid = selected.peerId;
+        const cid = Number.isFinite(Number(sid)) && String(sid).trim() !== '' ? String(Number(sid)) : sid;
+        const peer = profileViews[sid] || (cid !== sid ? profileViews[cid] : null);
+        el('msgRoomSubtitle').dataset.presenceSubject = sid;
+        el('msgRoomSubtitle').textContent = peer ? (peer.online ? 'Online' : 'Offline') : 'Online';
+      }
+    } else {
+      delete el('msgRoomSubtitle').dataset.presenceSubject;
+      el('msgRoomSubtitle').textContent = 'Choose a conversation';
+    }
     if (listMode === 'contacts') el('msgRoomSearch').placeholder = 'Name, email, login or @username';
     const face = el('msgRoomAvatar'),
       subject = selected ? (isGroupChat(selected) ? selected.id : selected.peerId) : '',
@@ -1446,6 +1458,9 @@
       prefs.right = show;
       el('msgRight').hidden = !show;
       if (show && innerWidth <= 700) panel('left', false);
+      const isSearchActive = !!show && rightMode === 'search';
+      el('msgSearch')?.classList.toggle('is-active', isSearchActive);
+      el('msgSearch')?.setAttribute('aria-pressed', String(isSearchActive));
     }
     savePrefs();
     fitPanels();
@@ -4379,6 +4394,12 @@
   }
   function showSearch() {
     if (!room) return;
+    if (prefs.right && rightMode === 'search' && !el('msgRight').hidden) {
+      rightMode = '';
+      panel('right', false);
+      scheduleRead();
+      return;
+    }
     rightMode = 'search';
     panel('right', true);
     el('msgRightTitle').textContent = 'Search';

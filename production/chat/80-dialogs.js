@@ -145,6 +145,12 @@
   }
   function showSearch() {
     if (!room) return;
+    if (prefs.right && rightMode === 'search' && !el('msgRight').hidden) {
+      rightMode = '';
+      panel('right', false);
+      scheduleRead();
+      return;
+    }
     rightMode = 'search';
     panel('right', true);
     el('msgRightTitle').textContent = 'Search';
