@@ -21110,21 +21110,25 @@ const STUDIO_CONSTELLATIONS = [{
   }
   function getUserRoleInfo(user) {
     if (!user) return { label: 'Guest', roleName: 'Guest', emoji: '👤', class: 'role-guest' };
+    if (user.role === 'USER') {
+      return { label: 'Student', roleName: 'Student', emoji: '🎒', class: 'role-student' };
+    }
     const isTeacherUser = user.role === 'TEACHER' ||
       user.role === 'LEAD_INSTRUCTOR' ||
-      user.leadInstructor ||
+      Boolean(user.leadInstructor) ||
       profileAssignedTeacher(user, profileTeacherRows()) ||
-      (typeof isTeacher === 'function' && isTeacher()) ||
-      (typeof user.isTeacher === 'function' && user.isTeacher()) ||
-      String(user.login || user.email || user.name || '').toLowerCase().includes('tsovak');
+      (typeof user.isTeacher === 'function' && user.isTeacher());
     if (isTeacherUser) {
       return { label: 'Teacher', roleName: 'Teacher', emoji: '📚', class: 'role-teacher' };
     }
     if ((typeof isDeveloper === 'function' && isDeveloper()) || user.role === 'DEVELOPER') {
-      return { label: 'Support', roleName: 'Support', emoji: '👑', class: 'role-admin' };
+      return { label: 'Support', roleName: 'Support', emoji: '⚙️', class: 'role-admin' };
     }
     if (user.role === 'ADMIN') {
-      return { label: 'Support', roleName: 'Support', emoji: '👑', class: 'role-admin' };
+      return { label: 'Support', roleName: 'Support', emoji: '⚙️', class: 'role-admin' };
+    }
+    if (typeof isTeacher === 'function' && isTeacher()) {
+      return { label: 'Teacher', roleName: 'Teacher', emoji: '📚', class: 'role-teacher' };
     }
     return { label: 'Student', roleName: 'Student', emoji: '🎒', class: 'role-student' };
   }

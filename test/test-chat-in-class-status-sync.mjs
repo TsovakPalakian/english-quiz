@@ -62,14 +62,15 @@ function createChatWindow(initialUser = null) {
   return { win, doc };
 }
 
-test('Unit test: Teacher role priority displays 📚 Teacher for teacher account with developer role', () => {
+test('Unit test: Teacher role priority displays 📚 Teacher for teacher account with group assignment', () => {
   const { win, doc } = createChatWindow({
     id: 1,
-    login: 'TsovakDev',
-    name: 'Tsovak Palakian',
-    email: 'tsovakyerevan1@gmail.com',
+    login: 'instructor_staff',
+    name: 'Group Instructor',
+    email: 'staff@example.com',
     role: 'DEVELOPER'
   });
+  win.groupDirectory = { assignments: [{ groupId: 10, teacherIds: [1] }] };
 
   win.eval(userProfilePillJs);
   win.paintUserProfilePill();
@@ -79,6 +80,45 @@ test('Unit test: Teacher role priority displays 📚 Teacher for teacher account
   assert.ok(roleChip.classList.contains('role-teacher'), 'Role chip should have class role-teacher');
   assert.ok(roleChip.textContent.includes('📚'), 'Role chip should contain book emoji');
   assert.ok(roleChip.textContent.includes('Teacher'), 'Role chip should say Teacher instead of Support');
+});
+
+test('Unit test: Student role displays 🎒 Student for student account with USER role', () => {
+  const { win, doc } = createChatWindow({
+    id: 2,
+    login: 'student_learner',
+    name: 'Student Learner',
+    email: 'student@example.com',
+    role: 'USER'
+  });
+
+  win.eval(userProfilePillJs);
+  win.paintUserProfilePill();
+
+  const roleChip = doc.querySelector('.popover-role-chip');
+  assert.ok(roleChip, 'Role chip should exist in profile popover');
+  assert.ok(roleChip.classList.contains('role-student'), 'Role chip should have class role-student');
+  assert.ok(roleChip.textContent.includes('🎒'), 'Role chip should contain backpack emoji');
+  assert.ok(roleChip.textContent.includes('Student'), 'Role chip should say Student');
+});
+
+test('Unit test: Support role displays ⚙️ Support with gear emoji for staff account not assigned to groups', () => {
+  const { win, doc } = createChatWindow({
+    id: 3,
+    login: 'support_engineer',
+    name: 'Support Engineer',
+    email: 'engineer@example.com',
+    role: 'DEVELOPER'
+  });
+
+  win.eval(userProfilePillJs);
+  win.paintUserProfilePill();
+
+  const roleChip = doc.querySelector('.popover-role-chip');
+  assert.ok(roleChip, 'Role chip should exist in profile popover');
+  assert.ok(roleChip.classList.contains('role-admin'), 'Role chip should have class role-admin');
+  assert.ok(roleChip.textContent.includes('⚙️'), 'Role chip should contain gear emoji instead of crown');
+  assert.ok(!roleChip.textContent.includes('👑'), 'Role chip must not contain crown emoji');
+  assert.ok(roleChip.textContent.includes('Support'), 'Role chip should say Support');
 });
 
 test('Unit test: getSubjectPresence resolves statuses correctly for in_class, away, online, offline', () => {
