@@ -11,7 +11,7 @@ export function profileAllowed(inbox,id){
   return inbox.get('contacts',[]).some(u=>String(u.id)===sid)||rooms.length>0||inbox.get('discovered:'+sid)?.expires>Date.now();
 }
 export function profileDetails(store,id){const row=store.sql.exec('SELECT phone,phone_visible,birthday,birthday_visible FROM profiles WHERE user_id=?',id).toArray()[0];return {phone:row?.phone||'',phoneVisible:!!row?.phone_visible,birthday:row?.birthday||'',birthdayVisible:!!row?.birthday_visible};}
-export function record(store,id){const saved=store.get('avatar:'+id)||{},presence=store.get('presence:'+id)||{online:false};return {id,...saved,...presence,username:store.get('username:'+id)||'',...profileDetails(store,id)};}
+export function record(store,id){const saved=store.get('avatar:'+id)||{},presence=store.get('presence:'+id)||{online:false};const status=presence.status||(presence.online?'online':'offline');return {id,...saved,...presence,status,username:store.get('username:'+id)||'',...profileDetails(store,id)};}
 export function readProfiles(store,body){
   const ids=body.ids;if(!Array.isArray(ids)||ids.length>100)fail(400,'Choose up to 100 profiles.');
   const profiles=[];
@@ -25,8 +25,10 @@ async function publish(store,id){
 }
 export async function setPresence(store,body){
   const id=String(body.id??'');if(!id||!/^[A-Za-z0-9:_-]{1,180}$/.test(id)||id.startsWith('group:')||typeof body.online!=='boolean')fail(400,'Invalid presence.');
-  if(store.get('presence:'+id)?.online===body.online)return {unchanged:true};
-  store.set('presence:'+id,{online:body.online,lastSeen:body.online?null:Date.now()});return publish(store,id);
+  const prev=store.get('presence:'+id);
+  const status=body.online?(typeof body.status==='string'&&['online','in_class','away','offline'].includes(body.status)?body.status:'online'):'offline';
+  if(prev?.online===body.online&&(prev?.status||(prev?.online?'online':'offline'))===status)return {unchanged:true};
+  store.set('presence:'+id,{online:body.online,status,lastSeen:body.online?null:Date.now()});return publish(store,id);
 }
 export async function setAvatar(store,body){
   if(body.actor.active===false)fail(403,'Account unavailable.');

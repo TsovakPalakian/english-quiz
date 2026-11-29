@@ -106,6 +106,8 @@
       const id = place && place.id;
       if (!id || id === "home" || guestRestrictedPage(id) || !document.getElementById(id)) return;
       sections.forEach((s) => s.classList.toggle("on", s.id === id));
+      if (typeof syncStatusDots === 'function') syncStatusDots();
+      else if (typeof window.syncStatusDots === 'function') window.syncStatusDots();
       const shellHeader = document.getElementById('shellHeader');
       if (shellHeader) {
         const isGuest = !authUser;
@@ -226,6 +228,8 @@
       if (id === "texts") paintTexts();
       if (id === "library") paintTextCount();
       sections.forEach((s) => s.classList.toggle("on", s.id === id));
+      if (typeof syncStatusDots === 'function') syncStatusDots();
+      else if (typeof window.syncStatusDots === 'function') window.syncStatusDots();
       const shellHeader = document.getElementById('shellHeader');
       if (shellHeader) {
         const isGuest = !authUser;

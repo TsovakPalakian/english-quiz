@@ -543,8 +543,14 @@ export class ChatInbox extends Store{
   }
   async command(action,body){
     const actor=this.get('profile');if(!actor||actor.active===false)fail(403,'Account unavailable.');
-    if(this.env.CONTENT_WRITES==='false'&&!['snapshot','history','members','sessions','profiles','original','ping'].includes(action))fail(403,'Chat writes are unavailable.');
+    if(this.env.CONTENT_WRITES==='false'&&!['snapshot','history','members','sessions','profiles','original','ping','presence','status'].includes(action))fail(403,'Chat writes are unavailable.');
     if(action==='ping')return {ok:true};
+    if(action==='presence'||action==='status'){
+      const validStatuses=['online','in_class','away','offline'];
+      const status=typeof body.status==='string'&&validStatuses.includes(body.status)?body.status:'online';
+      await this.presence(null,status);
+      return {ok:true,status};
+    }
     if(action==='snapshot')return this.snapshot();
     if(action==='folders'){
       const folders=this.get('folders',[]),id=ref(body.id);if(!['save','delete'].includes(body.op))fail(400,'Invalid folder action.');
@@ -665,7 +671,14 @@ export class ChatInbox extends Store{
       const result=await this.command(request.action,request.body||{});ws.send(JSON.stringify({type:'response',requestId:request.requestId,result}));
     }catch(error){if(error.inactiveDatabase)ws.close(4001,'Database changed.');try{ws.send(JSON.stringify({type:'response',requestId:request?.requestId,error:error.status?error.message:'Chat temporarily unavailable.',status:error.status||503}));}catch{}if(error.migrationFrozen)ws.close(1013,'Account migration in progress.');}
   }
-  async presence(exclude=null){try{await this.trusted();}catch(error){if(error.inactiveDatabase)return;throw error;}if(this.env.CHAT_BRIDGE&&this.get('profile'))await chatCall(this.env,'CHAT_BRIDGE','global','/presence',{id:this.get('profile').id,online:this.ctx.getWebSockets().some(ws=>ws!==exclude&&ws.readyState===1&&ws.deserializeAttachment().expires>Date.now())});}
+  async presence(exclude=null,statusOverride=undefined){
+    try{await this.trusted();}catch(error){if(error.inactiveDatabase)return;throw error;}
+    const online=this.ctx.getWebSockets().some(ws=>ws!==exclude&&ws.readyState===1&&ws.deserializeAttachment().expires>Date.now());
+    let status=statusOverride!==undefined?statusOverride:(this.get('userStatus')||'');
+    if(!status)status=online?'online':'offline';
+    if(statusOverride!==undefined)this.set('userStatus',statusOverride);
+    if(this.env.CHAT_BRIDGE&&this.get('profile'))await chatCall(this.env,'CHAT_BRIDGE','global','/presence',{id:this.get('profile').id,online,status});
+  }
   async webSocketClose(ws){await this.presence(ws);await this.scheduleExpiry();}
   async webSocketError(ws){ws.close(1011,'Reconnect.');await this.presence(ws);await this.scheduleExpiry();}
   async scheduleExpiry(){try{await assertChatRunning(this);}catch(error){if(error.migrationFrozen)return;throw error;}const times=this.ctx.getWebSockets().map(ws=>ws.deserializeAttachment().expires).filter(t=>t>Date.now());if(this.cipher&&this.get('crypto:migrated')!=='aes256gcm-v1')times.push(Date.now()+1000);if(times.length)await this.ctx.storage.setAlarm(Math.min(...times));else await this.ctx.storage.deleteAlarm();}

@@ -1,8 +1,12 @@
   function receive(event) {
     if (event.profile) {
-      const changed = (profileViews[event.profile.id]?.username || '') !== (event.profile.username || '');
-      profileViews[event.profile.id] = event.profile;
+      const prev = profileViews[event.profile.id];
+      const changed = (prev?.username || '') !== (event.profile.username || '') ||
+                      (prev?.status || '') !== (event.profile.status || '') ||
+                      (prev?.online !== event.profile.online);
+      profileViews[event.profile.id] = { ...prev, ...event.profile };
       if (changed) paintRooms();
+      paintProfiles();
       scheduleProfiles();
       return;
     }
@@ -91,6 +95,7 @@
     badge();
     paintRooms();
   }
+  window.chatReceive = receive;
   function attachment(file) {
     const url = String(file.url || '');
     if (!url.startsWith('/api/messages/file?')) return '';

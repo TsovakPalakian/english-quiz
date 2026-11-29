@@ -8,6 +8,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require(resolveTestDependency('playwright'));
 
+import { setPresence, record, publicProfile } from '../src/chat-profiles.mjs';
+
 const chatHtml = fs.readFileSync('production/chat.html', 'utf8');
 const chatJs = fs.readFileSync('production/chat.js', 'utf8');
 const userProfilePillJs = fs.readFileSync('client/20a-user-profile-pill.js', 'utf8');
@@ -211,6 +213,101 @@ test('Unit test: Incoming message sound is muted when user status is in_class or
   event.message.id = 103;
   win.messageSound(event, true);
   assert.equal(soundPlayed, true, 'Sound should play when userStatus is online');
+});
+
+test('Unit test: Server setPresence and publicProfile preserve and broadcast in_class presence status', async () => {
+  const store = {
+    data: new Map(),
+    get(key, def) { return this.data.has(key) ? this.data.get(key) : def; },
+    set(key, val) { this.data.set(key, val); },
+    sql: {
+      exec() { return { toArray() { return []; } }; }
+    },
+    env: {}
+  };
+
+  // 1. Initial presence online
+  await setPresence(store, { id: 'teacher_10', online: true });
+  const pOnline = publicProfile(record(store, 'teacher_10'));
+  assert.equal(pOnline.online, true);
+  assert.equal(pOnline.status, 'online');
+
+  // 2. Set status to in_class
+  await setPresence(store, { id: 'teacher_10', online: true, status: 'in_class' });
+  const pInClass = publicProfile(record(store, 'teacher_10'));
+  assert.equal(pInClass.online, true);
+  assert.equal(pInClass.status, 'in_class');
+
+  // 3. Set status to away
+  await setPresence(store, { id: 'teacher_10', online: true, status: 'away' });
+  const pAway = publicProfile(record(store, 'teacher_10'));
+  assert.equal(pAway.online, true);
+  assert.equal(pAway.status, 'away');
+
+  // 4. When user disconnects (online: false), status resolves to offline
+  await setPresence(store, { id: 'teacher_10', online: false, status: 'in_class' });
+  const pOffline = publicProfile(record(store, 'teacher_10'));
+  assert.equal(pOffline.online, false);
+  assert.equal(pOffline.status, 'offline');
+});
+
+test('Unit test: Real-time profile event update syncs peer in_class status and updates DOM dots', () => {
+  const { win, doc } = createChatWindow({ id: 2, login: 'student_1', name: 'Student One', role: 'USER' });
+  win.eval(chatJs);
+
+  const container = doc.createElement('div');
+  container.innerHTML = `
+    <span class="chat-avatar" data-avatar-subject="1" data-avatar-name="Tsovak Palakian"></span>
+    <span data-presence-subject="1" class="peer-subtitle">Online</span>
+  `;
+  doc.body.appendChild(container);
+
+  // Initial state with teacher online
+  win.chatReceive({
+    profile: {
+      id: '1',
+      name: 'Tsovak Palakian',
+      online: true,
+      status: 'online'
+    }
+  });
+  const subtitle = container.querySelector('.peer-subtitle');
+  assert.equal(subtitle.textContent, 'Online');
+
+  // Simulate server broadcasting profile update event to student: teacher changed to in_class
+  win.chatReceive({
+    profile: {
+      id: '1',
+      name: 'Tsovak Palakian',
+      online: true,
+      status: 'in_class'
+    }
+  });
+
+  const dot = container.querySelector('.chat-presence');
+  assert.ok(dot, 'chat-presence element must exist on avatar');
+  assert.ok(dot.classList.contains('is-in_class'), 'dot must have is-in_class class when peer profile updates to in_class');
+  assert.equal(subtitle.textContent, 'In class', 'peer subtitle must immediately display In class');
+});
+
+test('Unit test: syncStatusDots dispatches lumiscia:user-status-changed when lesson becomes active', () => {
+  const { win, doc } = createChatWindow({ id: 1, login: 'tsovak', name: 'Tsovak Palakian', role: 'DEVELOPER' });
+  win.eval(userProfilePillJs);
+
+  let eventFired = null;
+  win.addEventListener('lumiscia:user-status-changed', (e) => {
+    eventFired = e.detail;
+  });
+
+  // Switch to material section
+  const section = doc.createElement('section');
+  section.id = 'material';
+  section.className = 'on';
+  doc.body.appendChild(section);
+
+  win.syncStatusDots();
+  assert.ok(eventFired, 'Event must fire when user enters lesson screen');
+  assert.equal(eventFired.status, 'in_class', 'Event detail status must be in_class');
 });
 
 test('Visual test: Playwright validates pixel colors and styles across Sky, Dark, Sand themes', async () => {

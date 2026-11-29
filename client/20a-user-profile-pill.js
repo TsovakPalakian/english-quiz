@@ -70,8 +70,16 @@
 
   window.setUserStatus = setUserStatus;
 
+  let lastReportedStatus = null;
   function syncStatusDots() {
     const status = getUserStatus();
+    if (status !== lastReportedStatus) {
+      lastReportedStatus = status;
+      try {
+        const user = (typeof viewAccount !== 'undefined' && viewAccount) || (typeof authUser !== 'undefined' && authUser) || null;
+        window.dispatchEvent(new CustomEvent('lumiscia:user-status-changed', { detail: { userId: user?.id, status } }));
+      } catch {}
+    }
     const statusInfo = STATUS_MAP[status] || STATUS_MAP.online;
     document.querySelectorAll('.pill-status-dot').forEach(pillDot => {
       pillDot.className = 'pill-status-dot ' + (statusInfo.dotClass || '');

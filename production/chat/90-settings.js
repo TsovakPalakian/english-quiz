@@ -1080,7 +1080,6 @@
       if (!ready) connect(true);
     };
   }
-  el('msgExit').onclick = () => window.enquizVisit('home');
   el('msgHideList').onclick = () => {
     panel('left', false);
     scheduleRead();

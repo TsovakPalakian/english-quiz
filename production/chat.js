@@ -466,13 +466,16 @@
       status = isOnline ? 'online' : 'offline';
     }
 
+    if (p && !p.online && !isMe) {
+      return { status: 'offline', className: '', label: 'Offline', title: 'Offline' };
+    }
     if (status === 'in_class') {
       return { status: 'in_class', className: ' is-in_class', label: 'In class', title: 'In Class' };
     }
     if (status === 'away') {
       return { status: 'away', className: ' is-away', label: 'Away', title: 'Away' };
     }
-    if (status === 'offline' || !isOnline) {
+    if (status === 'offline') {
       return { status: 'offline', className: '', label: 'Offline', title: 'Offline' };
     }
     return { status: 'online', className: ' is-online', label: 'Online', title: 'Online' };
@@ -818,11 +821,15 @@
       if (!e || !e.key || e.key.startsWith('lumiscia-user-status')) {
         paintProfiles();
         if (typeof paintRooms === 'function') paintRooms();
+        if (typeof syncOwnPresence === 'function') syncOwnPresence();
+        else if (typeof window.syncOwnPresence === 'function') window.syncOwnPresence();
       }
     });
     window.addEventListener('lumiscia:user-status-changed', () => {
       paintProfiles();
       if (typeof paintRooms === 'function') paintRooms();
+      if (typeof syncOwnPresence === 'function') syncOwnPresence();
+      else if (typeof window.syncOwnPresence === 'function') window.syncOwnPresence();
     });
   } catch {}
   function status(text) {
@@ -964,6 +971,18 @@
       socket.send(JSON.stringify({ requestId, action, body }));
     });
   }
+  function syncOwnPresence() {
+    if (!ready || socket?.readyState !== WebSocket.OPEN) return;
+    let st = '';
+    if (typeof getUserStatus === 'function') st = getUserStatus();
+    else if (typeof window.getUserStatus === 'function') st = window.getUserStatus();
+    if (!st) {
+      try { st = localStorage.getItem('lumiscia-user-status') || ''; } catch {}
+    }
+    if (!st) st = 'online';
+    request('presence', { status: st }).catch(() => {});
+  }
+  window.syncOwnPresence = syncOwnPresence;
   function chatSnapshotRooms(current, incoming) {
     const kept = new Map((current || []).map((row) => [row.id, row]));
     return (incoming || []).map((row) => {
@@ -1067,6 +1086,7 @@
         paintRooms();
         paintProfiles();
         badge();
+        syncOwnPresence();
         const windowRoom = new URL(location.href).searchParams.get('chatWindow');
         if (!reconnect && windowRoom && data.rooms.some((r) => r.id === windowRoom)) {
           window.enquizVisit('messages');
@@ -1665,9 +1685,13 @@
   window.messageSound = messageSound;
   function receive(event) {
     if (event.profile) {
-      const changed = (profileViews[event.profile.id]?.username || '') !== (event.profile.username || '');
-      profileViews[event.profile.id] = event.profile;
+      const prev = profileViews[event.profile.id];
+      const changed = (prev?.username || '') !== (event.profile.username || '') ||
+                      (prev?.status || '') !== (event.profile.status || '') ||
+                      (prev?.online !== event.profile.online);
+      profileViews[event.profile.id] = { ...prev, ...event.profile };
       if (changed) paintRooms();
+      paintProfiles();
       scheduleProfiles();
       return;
     }
@@ -1756,6 +1780,7 @@
     badge();
     paintRooms();
   }
+  window.chatReceive = receive;
   function attachment(file) {
     const url = String(file.url || '');
     if (!url.startsWith('/api/messages/file?')) return '';
@@ -7259,7 +7284,6 @@
       if (!ready) connect(true);
     };
   }
-  el('msgExit').onclick = () => window.enquizVisit('home');
   el('msgHideList').onclick = () => {
     panel('left', false);
     scheduleRead();

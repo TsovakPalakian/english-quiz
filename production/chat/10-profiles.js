@@ -117,13 +117,16 @@
       status = isOnline ? 'online' : 'offline';
     }
 
+    if (p && !p.online && !isMe) {
+      return { status: 'offline', className: '', label: 'Offline', title: 'Offline' };
+    }
     if (status === 'in_class') {
       return { status: 'in_class', className: ' is-in_class', label: 'In class', title: 'In Class' };
     }
     if (status === 'away') {
       return { status: 'away', className: ' is-away', label: 'Away', title: 'Away' };
     }
-    if (status === 'offline' || !isOnline) {
+    if (status === 'offline') {
       return { status: 'offline', className: '', label: 'Offline', title: 'Offline' };
     }
     return { status: 'online', className: ' is-online', label: 'Online', title: 'Online' };
@@ -469,10 +472,14 @@
       if (!e || !e.key || e.key.startsWith('lumiscia-user-status')) {
         paintProfiles();
         if (typeof paintRooms === 'function') paintRooms();
+        if (typeof syncOwnPresence === 'function') syncOwnPresence();
+        else if (typeof window.syncOwnPresence === 'function') window.syncOwnPresence();
       }
     });
     window.addEventListener('lumiscia:user-status-changed', () => {
       paintProfiles();
       if (typeof paintRooms === 'function') paintRooms();
+      if (typeof syncOwnPresence === 'function') syncOwnPresence();
+      else if (typeof window.syncOwnPresence === 'function') window.syncOwnPresence();
     });
   } catch {}

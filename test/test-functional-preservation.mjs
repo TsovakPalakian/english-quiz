@@ -115,7 +115,7 @@ await scenarioSubtests("functional-preservation", async function*() {
     assert.equal(await rail.locator('#msgChats').count(), 1, "#msgChats navigation button exists");
     assert.equal(await rail.locator('#msgContacts').count(), 1, "#msgContacts navigation button exists");
     assert.equal(await rail.locator('#msgSettings').count(), 1, "#msgSettings button exists");
-    assert.equal(await rail.locator('#msgExit').count(), 1, "#msgExit button exists");
+    assert.equal(await rail.locator('#msgExit').count(), 0, "#msgExit button is removed");
 
     // 2. Chat List & Categories
     const chatList = chatSection.locator('.chat-list');
@@ -156,8 +156,8 @@ await scenarioSubtests("functional-preservation", async function*() {
     assert.equal(await rightPanel.locator('#msgHideInfo').count(), 1, "#msgHideInfo exists");
 
     // Exit chat
-    await rail.locator('#msgExit').click();
-    assert.equal(await chatSection.isVisible(), false, "Chat closed after clicking #msgExit");
+    await rail.locator('#msgWinClose').click();
+    assert.equal(await chatSection.isVisible(), false, "Chat closed after clicking #msgWinClose");
 
     // =========================================================================
     // SECTION 2: CRM & Account Management Preservation Check

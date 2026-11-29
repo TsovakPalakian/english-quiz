@@ -137,6 +137,18 @@
       socket.send(JSON.stringify({ requestId, action, body }));
     });
   }
+  function syncOwnPresence() {
+    if (!ready || socket?.readyState !== WebSocket.OPEN) return;
+    let st = '';
+    if (typeof getUserStatus === 'function') st = getUserStatus();
+    else if (typeof window.getUserStatus === 'function') st = window.getUserStatus();
+    if (!st) {
+      try { st = localStorage.getItem('lumiscia-user-status') || ''; } catch {}
+    }
+    if (!st) st = 'online';
+    request('presence', { status: st }).catch(() => {});
+  }
+  window.syncOwnPresence = syncOwnPresence;
   function chatSnapshotRooms(current, incoming) {
     const kept = new Map((current || []).map((row) => [row.id, row]));
     return (incoming || []).map((row) => {
@@ -240,6 +252,7 @@
         paintRooms();
         paintProfiles();
         badge();
+        syncOwnPresence();
         const windowRoom = new URL(location.href).searchParams.get('chatWindow');
         if (!reconnect && windowRoom && data.rooms.some((r) => r.id === windowRoom)) {
           window.enquizVisit('messages');

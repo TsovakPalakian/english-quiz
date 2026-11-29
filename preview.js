@@ -3219,6 +3219,8 @@ return {emptyReviewItems,renderReviewItems,readReviewItems,editReviewItems,revie
       const id = place && place.id;
       if (!id || id === "home" || guestRestrictedPage(id) || !document.getElementById(id)) return;
       sections.forEach((s) => s.classList.toggle("on", s.id === id));
+      if (typeof syncStatusDots === 'function') syncStatusDots();
+      else if (typeof window.syncStatusDots === 'function') window.syncStatusDots();
       const shellHeader = document.getElementById('shellHeader');
       if (shellHeader) {
         const isGuest = !authUser;
@@ -3339,6 +3341,8 @@ return {emptyReviewItems,renderReviewItems,readReviewItems,editReviewItems,revie
       if (id === "texts") paintTexts();
       if (id === "library") paintTextCount();
       sections.forEach((s) => s.classList.toggle("on", s.id === id));
+      if (typeof syncStatusDots === 'function') syncStatusDots();
+      else if (typeof window.syncStatusDots === 'function') window.syncStatusDots();
       const shellHeader = document.getElementById('shellHeader');
       if (shellHeader) {
         const isGuest = !authUser;
@@ -21072,8 +21076,16 @@ const STUDIO_CONSTELLATIONS = [{
 
   window.setUserStatus = setUserStatus;
 
+  let lastReportedStatus = null;
   function syncStatusDots() {
     const status = getUserStatus();
+    if (status !== lastReportedStatus) {
+      lastReportedStatus = status;
+      try {
+        const user = (typeof viewAccount !== 'undefined' && viewAccount) || (typeof authUser !== 'undefined' && authUser) || null;
+        window.dispatchEvent(new CustomEvent('lumiscia:user-status-changed', { detail: { userId: user?.id, status } }));
+      } catch {}
+    }
     const statusInfo = STATUS_MAP[status] || STATUS_MAP.online;
     document.querySelectorAll('.pill-status-dot').forEach(pillDot => {
       pillDot.className = 'pill-status-dot ' + (statusInfo.dotClass || '');
