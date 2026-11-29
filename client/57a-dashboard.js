@@ -43,18 +43,20 @@
       if (!content) return;
       const due = warmupStats?.dueToday || 0;
       if (badge) {
-        badge.textContent = due ? due + ' due' : 'All clear';
+        badge.textContent = due ? due + ' due' : 'Done for today';
         badge.classList.toggle('is-due', due > 0);
       }
       const item = warmupQueue[warmupCurrentIndex];
       if (!item) {
+        panel.classList.add('is-empty');
         panel.classList.add('is-empty-slim');
-        content.innerHTML = '<div class="warmup-slim-banner"><span class="warmup-slim-icon">🎉</span><div class="warmup-slim-text"><strong>All caught up for today!</strong> <span>' +
-          (warmupStats?.masteredItems ? warmupStats.masteredItems + ' items mastered · ' : '') +
-          'No mistakes due for review. Keep up the great streak!</span></div></div>';
+        content.innerHTML = '';
+        content.hidden = true;
         return;
       }
+      panel.classList.remove('is-empty');
       panel.classList.remove('is-empty-slim');
+      content.hidden = false;
       const existingCard = content.querySelector('.home-warmup-card');
       if (existingCard && existingCard.dataset.warmupId === String(item.id)) {
         return;

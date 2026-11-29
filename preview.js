@@ -36798,8 +36798,14 @@ if(typeof window!=='undefined'){
       const pct = Math.round((correctCount / totalCount) * 100);
       const passed = pct >= 90;
       const statusText = passed ? 'Passed (≥ 90%)' : 'Needs work (< 90%)';
-      alert('Focus Mode Completed!\nScore: ' + correctCount + ' / ' + totalCount + ' (' + pct + '%)\nStatus: ' + statusText);
-      closeFocusPlayer();
+      showFocusCompletionModal({
+        correctCount,
+        totalCount,
+        pct,
+        passed,
+        statusText,
+        onContinue: closeFocusPlayer
+      });
     }
   }
 
@@ -36862,6 +36868,96 @@ if(typeof window!=='undefined'){
     focusScopeMenuOpen = false;
     const overlay = document.getElementById('lmFocusPlayerOverlay');
     if (overlay) overlay.style.display = 'none';
+  }
+
+  function showFocusCompletionModal(params = {}) {
+    const correctCount = Number(params.correctCount) || 0;
+    const totalCount = Number(params.totalCount) || 0;
+    const pct = typeof params.pct === 'number' ? params.pct : (totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0);
+    const passed = typeof params.passed === 'boolean' ? params.passed : (pct >= 90);
+    const statusText = params.statusText || (passed ? 'Passed (≥ 90%)' : 'Needs work (< 90%)');
+    const onContinue = typeof params.onContinue === 'function' ? params.onContinue : closeFocusPlayer;
+
+    if (typeof document === 'undefined') return;
+
+    let overlay = document.getElementById('lmFocusCompletionOverlay');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'lmFocusCompletionOverlay';
+      overlay.className = 'focus-completion-overlay';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.setAttribute('aria-labelledby', 'focusCompletionTitle');
+      document.body.appendChild(overlay);
+    }
+
+    const badgeStatusClass = passed ? 'is-passed' : 'is-needs-work';
+    const highlightClass = passed ? 'highlight' : 'is-needs-work';
+    const iconSymbol = passed ? '✓' : '⚡';
+    const clampedPct = Math.min(Math.max(pct, 0), 100);
+
+    overlay.innerHTML =
+      '<div class="saas-completion-modal" id="focusCompletionModal">' +
+        '<div class="modal-head">' +
+          '<div class="head-lead">' +
+            '<div class="modal-icon-badge ' + (passed ? '' : 'is-needs-work') + '" aria-hidden="true">' + iconSymbol + '</div>' +
+            '<div class="modal-title-group">' +
+              '<h2 id="focusCompletionTitle">Focus Mode Completed</h2>' +
+              '<p>Session summary & mastery evaluation</p>' +
+            '</div>' +
+          '</div>' +
+          '<button class="modal-close-btn" type="button" aria-label="Close dialog" id="focusCompletionClose">×</button>' +
+        '</div>' +
+        '<div class="status-badge-row">' +
+          '<span class="status-badge ' + badgeStatusClass + '">' + statusText + '</span>' +
+        '</div>' +
+        '<div class="metric-grid">' +
+          '<div class="metric-card">' +
+            '<div class="metric-label">Score</div>' +
+            '<div class="metric-value">' + correctCount + ' / ' + totalCount + '</div>' +
+            '<div class="metric-sub">Questions answered</div>' +
+          '</div>' +
+          '<div class="metric-card ' + highlightClass + '">' +
+            '<div class="metric-label">Accuracy</div>' +
+            '<div class="metric-value">' + pct + '%</div>' +
+            '<div class="metric-sub">Target threshold ≥ 90%</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="progress-track" aria-hidden="true">' +
+          '<div class="progress-fill ' + (passed ? '' : 'is-needs-work') + '" style="width: ' + clampedPct + '%;"></div>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          '<button class="btn-saas-primary" type="button" id="focusCompletionContinue">Continue</button>' +
+        '</div>' +
+      '</div>';
+
+    overlay.style.display = 'flex';
+
+    function handleClose() {
+      closeFocusCompletionModal();
+      if (typeof onContinue === 'function') onContinue();
+    }
+
+    const closeBtn = document.getElementById('focusCompletionClose');
+    if (closeBtn) closeBtn.onclick = handleClose;
+
+    const continueBtn = document.getElementById('focusCompletionContinue');
+    if (continueBtn) continueBtn.onclick = handleClose;
+
+    overlay.onclick = function(e) {
+      if (e.target === overlay) {
+        handleClose();
+      }
+    };
+  }
+
+  function closeFocusCompletionModal() {
+    if (typeof document === 'undefined') return;
+    const overlay = document.getElementById('lmFocusCompletionOverlay');
+    if (overlay) {
+      overlay.style.display = 'none';
+      overlay.remove();
+    }
   }
 
   // Stage 17: Cumulative Topic Mastery Score (40% CW + 40% HW + 20% DQ)
@@ -37647,6 +37743,8 @@ if(typeof window!=='undefined'){
     window.hideGeminiProgressModal = hideGeminiProgressModal;
     window.updateGeminiProgress = updateGeminiProgress;
     window.cleanTranslationString = cleanTranslationString;
+    window.showFocusCompletionModal = showFocusCompletionModal;
+    window.closeFocusCompletionModal = closeFocusCompletionModal;
     window.calculateMasteryScore = calculateMasteryScore;
     window.evaluateTwoFactorSubmission = evaluateTwoFactorSubmission;
     window.renderTwoFactorReviewHtml = renderTwoFactorReviewHtml;
@@ -37674,6 +37772,8 @@ if(typeof window!=='undefined'){
     globalThis.hideGeminiProgressModal = hideGeminiProgressModal;
     globalThis.updateGeminiProgress = updateGeminiProgress;
     globalThis.cleanTranslationString = cleanTranslationString;
+    globalThis.showFocusCompletionModal = showFocusCompletionModal;
+    globalThis.closeFocusCompletionModal = closeFocusCompletionModal;
   }
 })();
     let groupDirectory = null, groupDirectoryJob = null;
@@ -43660,18 +43760,20 @@ if(typeof window!=='undefined'){
       if (!content) return;
       const due = warmupStats?.dueToday || 0;
       if (badge) {
-        badge.textContent = due ? due + ' due' : 'All clear';
+        badge.textContent = due ? due + ' due' : 'Done for today';
         badge.classList.toggle('is-due', due > 0);
       }
       const item = warmupQueue[warmupCurrentIndex];
       if (!item) {
+        panel.classList.add('is-empty');
         panel.classList.add('is-empty-slim');
-        content.innerHTML = '<div class="warmup-slim-banner"><span class="warmup-slim-icon">🎉</span><div class="warmup-slim-text"><strong>All caught up for today!</strong> <span>' +
-          (warmupStats?.masteredItems ? warmupStats.masteredItems + ' items mastered · ' : '') +
-          'No mistakes due for review. Keep up the great streak!</span></div></div>';
+        content.innerHTML = '';
+        content.hidden = true;
         return;
       }
+      panel.classList.remove('is-empty');
       panel.classList.remove('is-empty-slim');
+      content.hidden = false;
       const existingCard = content.querySelector('.home-warmup-card');
       if (existingCard && existingCard.dataset.warmupId === String(item.id)) {
         return;
