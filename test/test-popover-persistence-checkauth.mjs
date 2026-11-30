@@ -55,6 +55,7 @@ test('paintUserProfilePill preserves open state when called while popover is ope
   const newPopover = doc.getElementById('userProfilePopover');
   const newPill = doc.getElementById('userProfilePill');
 
+  assert.equal(newPopover, headerPopover, 'DOM node MUST be preserved without destruction');
   assert.equal(newPopover.hidden, false, 'Header popover MUST remain open after paintUserProfilePill()');
   assert.ok(newPill.classList.contains('is-open'), 'User pill MUST maintain is-open class');
   assert.equal(newPill.getAttribute('aria-expanded'), 'true');

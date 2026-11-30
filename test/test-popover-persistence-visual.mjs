@@ -79,6 +79,11 @@ test('Visual test: Header popover persists open state when selecting status butt
     await popover.waitFor({ state: 'visible' });
     assert.equal(await popover.isVisible(), true, 'Header popover must be visible after click');
 
+    // Attach marker to popover DOM element to verify node is never re-created
+    await page.evaluate(() => {
+      document.getElementById('userProfilePopover').dataset.testPersistentNode = 'true';
+    });
+
     const inClassBtn = popover.locator('[data-status-val="in_class"]');
     const awayBtn = popover.locator('[data-status-val="away"]');
     const onlineBtn = popover.locator('[data-status-val="online"]');
@@ -88,18 +93,24 @@ test('Visual test: Header popover persists open state when selecting status butt
     await page.waitForTimeout(300);
     assert.equal(await popover.isVisible(), true, 'Header popover must remain visible after clicking In Class');
     assert.ok(await inClassBtn.evaluate(el => el.classList.contains('is-active')), 'In Class button is active');
+    const marker1 = await page.evaluate(() => document.getElementById('userProfilePopover')?.dataset.testPersistentNode);
+    assert.equal(marker1, 'true', 'Popover DOM node must not be destroyed when switching to In Class');
 
     // Click Away
     await awayBtn.click();
     await page.waitForTimeout(300);
     assert.equal(await popover.isVisible(), true, 'Header popover must remain visible after clicking Away');
     assert.ok(await awayBtn.evaluate(el => el.classList.contains('is-active')), 'Away button is active');
+    const marker2 = await page.evaluate(() => document.getElementById('userProfilePopover')?.dataset.testPersistentNode);
+    assert.equal(marker2, 'true', 'Popover DOM node must not be destroyed when switching to Away');
 
     // Click Online
     await onlineBtn.click();
     await page.waitForTimeout(300);
     assert.equal(await popover.isVisible(), true, 'Header popover must remain visible after clicking Online');
     assert.ok(await onlineBtn.evaluate(el => el.classList.contains('is-active')), 'Online button is active');
+    const marker3 = await page.evaluate(() => document.getElementById('userProfilePopover')?.dataset.testPersistentNode);
+    assert.equal(marker3, 'true', 'Popover DOM node must not be destroyed when switching to Online');
 
     await browser.close();
   } finally {
