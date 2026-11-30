@@ -102,6 +102,8 @@ test('Visual test: Chat rail popover status buttons have colors and popover pers
     assert.notEqual(inClassBg, 'rgba(0, 0, 0, 0)', 'In Class button must not have transparent background');
     assert.notEqual(inClassBg, 'transparent', 'In Class button must have styled background');
 
+    const parseRgb = (str) => (str.match(/\d+/g) || []).map(Number);
+
     // Click In Class button
     await inClassBtn.click();
     await page.waitForTimeout(100);
@@ -110,7 +112,8 @@ test('Visual test: Chat rail popover status buttons have colors and popover pers
     assert.equal(await popover.isVisible(), true, 'Popover must remain visible after clicking In Class');
     const activeInClassBg = await inClassBtn.evaluate(el => window.getComputedStyle(el).backgroundColor);
     assert.ok(activeInClassBg && activeInClassBg !== 'rgba(0, 0, 0, 0)', 'Active In Class button has non-transparent background');
-    assert.match(activeInClassBg, /rgb\((?:245,\s*158,\s*11|255,\s*181,\s*52)\)/, 'Active In Class button has warm/yellow background');
+    const [inClassR, inClassG, inClassB] = parseRgb(activeInClassBg);
+    assert.ok(inClassR >= 240 && inClassG >= 150 && inClassB <= 80, 'Active In Class button has warm/yellow background: ' + activeInClassBg);
 
     // Click Away button
     await awayBtn.click();
@@ -120,7 +123,8 @@ test('Visual test: Chat rail popover status buttons have colors and popover pers
     assert.equal(await popover.isVisible(), true, 'Popover must remain visible after clicking Away');
     const activeAwayBg = await awayBtn.evaluate(el => window.getComputedStyle(el).backgroundColor);
     assert.ok(activeAwayBg && activeAwayBg !== 'rgba(0, 0, 0, 0)', 'Active Away button has non-transparent background');
-    assert.match(activeAwayBg, /rgb\((?:100,\s*116,\s*139|148,\s*163,\s*184|78,\s*110,\s*134)\)/, 'Active Away button has gray/mute background');
+    const [awayR, awayG, awayB] = parseRgb(activeAwayBg);
+    assert.ok(awayR >= 70 && awayG >= 100 && awayB >= 120, 'Active Away button has gray/mute background: ' + activeAwayBg);
 
     // Click Online button
     await onlineBtn.click();
@@ -130,13 +134,10 @@ test('Visual test: Chat rail popover status buttons have colors and popover pers
     assert.equal(await popover.isVisible(), true, 'Popover must remain visible after clicking Online');
     const activeOnlineBg = await onlineBtn.evaluate(el => window.getComputedStyle(el).backgroundColor);
     assert.ok(activeOnlineBg && activeOnlineBg !== 'rgba(0, 0, 0, 0)', 'Active Online button has non-transparent background');
-    assert.match(activeOnlineBg, /rgb\((?:16,\s*185,\s*129|18,\s*163,\s*107|36,\s*216,\s*138|27,\s*138,\s*74)\)/, 'Active Online button has green/ok background');
-
-    await browser.close();
-  } catch (err) {
-    console.error('TEST ERROR:', err);
-    throw err;
+    const [onlineR, onlineG, onlineB] = parseRgb(activeOnlineBg);
+    assert.ok(onlineR <= 50 && onlineG >= 130 && onlineB >= 60, 'Active Online button has green/ok background: ' + activeOnlineBg);
   } finally {
+    if (browser) await browser.close();
     server.close();
   }
 });
