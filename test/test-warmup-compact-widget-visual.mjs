@@ -71,6 +71,7 @@ test('TASK-13 visual test: Warmup widget compact state, Done for today badge, an
 
     // 2. Verify button with icon is rendered
     const btn = page.locator('#startFsrsBtn');
+    await btn.waitFor({ state: 'visible', timeout: 5000 });
     assert.ok(await btn.isVisible(), 'startFsrsBtn must be visible');
     const btnSvg = btn.locator('svg');
     assert.equal(await btnSvg.count(), 1, 'startFsrsBtn must contain SVG deck icon');
