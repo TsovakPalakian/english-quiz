@@ -76,7 +76,15 @@
       else if(query)list.innerHTML=adminAccountRows(accounts)||'<p class="hint">No matching accounts.</p>';
       else{
         const staff=adminAccounts.filter(user=>user.role!=='USER'),unassigned=adminAccounts.filter(user=>user.role==='USER'&&!adminMembers.some(m=>String(m.accountId)===String(user.id)));
-        list.innerHTML='<div class="accounts-special"><button class="file-card" type="button" data-admin-bucket="staff"><b>Teachers & Staff</b>'+accountMetricsHTML(adminGroups.filter(group=>adminTeachers(group.id).length),{teachers:staff})+'</button><button class="file-card" type="button" data-admin-bucket="unassigned"><b>Unassigned</b>'+accountMetricsHTML(adminGroups.filter(group=>accountGroupLevel(group)==='unassigned'),{students:unassigned})+'</button></div><div class="decks">'+adminLevels.map(level=>'<button class="file-card" type="button" data-admin-level="'+level+'"><b>'+esc(level)+'</b>'+accountMetricsHTML(adminGroups.filter(group=>accountGroupLevel(group)===level))+'</button>').join('')+'</div>';
+        const staffGroups=adminGroups.filter(group=>adminTeachers(group.id).length);
+        const staffEmpty=!Object.values(accountGroupMetrics(staffGroups,{teachers:staff})).some(Boolean);
+        const unassignedGroups=adminGroups.filter(group=>accountGroupLevel(group)==='unassigned');
+        const unassignedEmpty=!Object.values(accountGroupMetrics(unassignedGroups,{students:unassigned})).some(Boolean);
+        list.innerHTML='<div class="accounts-special"><button class="file-card'+(staffEmpty?' is-empty':'')+'" type="button" data-admin-bucket="staff"><b>Teachers & Staff</b>'+accountMetricsHTML(staffGroups,{teachers:staff})+'</button><button class="file-card'+(unassignedEmpty?' is-empty':'')+'" type="button" data-admin-bucket="unassigned"><b>Unassigned</b>'+accountMetricsHTML(unassignedGroups,{students:unassigned})+'</button></div><div class="decks">'+adminLevels.map(level=>{
+          const levelGroups=adminGroups.filter(group=>accountGroupLevel(group)===level);
+          const levelEmpty=!Object.values(accountGroupMetrics(levelGroups)).some(Boolean);
+          return '<button class="file-card'+(levelEmpty?' is-empty':'')+'" type="button" data-admin-level="'+level+'"><b>'+esc(level)+'</b>'+accountMetricsHTML(levelGroups)+'</button>';
+        }).join('')+'</div>';
       }
       paintPagePath('admin');
     }

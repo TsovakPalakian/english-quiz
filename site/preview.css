@@ -6917,10 +6917,47 @@ body:is(.guest-home,.guest-auth) .feedback-files-summary button {
   box-shadow: var(--saas-shadow-xs, 0 1px 2px rgba(0,0,0,0.04));
   transition: all 0.15s ease;
 }
+#admin .file-card.is-empty {
+  background: var(--saas-card-muted);
+  border: 1px dashed var(--saas-border);
+  opacity: 0.62;
+  box-shadow: none;
+}
+#admin .file-card.is-empty b {
+  color: var(--saas-text-muted);
+}
+#admin .file-card.is-empty .accounts-metrics {
+  color: var(--saas-text-disabled);
+}
+#admin .file-card.is-empty:hover {
+  opacity: 0.85;
+  border-color: var(--saas-border);
+  box-shadow: var(--saas-shadow-xs);
+  transform: none;
+}
+#admin .file-card:not(.is-empty) {
+  border: 2px solid var(--acc);
+  background: var(--saas-card);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--acc) 30%, transparent), 0 2px 8px color-mix(in srgb, var(--acc) 18%, transparent);
+  opacity: 1;
+}
+#admin .file-card:not(.is-empty) b {
+  color: var(--saas-text-primary);
+  font-weight: 800;
+}
+#admin .file-card:not(.is-empty) .accounts-metrics {
+  color: var(--saas-text-primary);
+  font-weight: 500;
+}
 #admin .file-card:hover {
   border-color: var(--saas-primary, #0d9488);
   box-shadow: var(--saas-shadow-card, 0 2px 8px rgba(0,0,0,0.08));
   transform: translateY(-1px);
+}
+#admin .file-card:not(.is-empty):hover {
+  border-color: var(--acc);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--acc) 25%, transparent);
+  transform: translateY(-2px);
 }
 #admin .path {
   border: 1px solid var(--saas-border, #e2e8f0);
@@ -6993,6 +7030,15 @@ body:is(.guest-home,.guest-auth) .feedback-files-summary button {
 #groupList .file-card:hover {
   border-color: var(--saas-primary, #0d9488);
   box-shadow: var(--saas-shadow-card, 0 4px 12px rgba(13, 148, 136, 0.12));
+  transform: translateY(-2px);
+}
+#groupList .file-card:not(.is-empty) {
+  border: 2px solid var(--acc);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--acc) 30%, transparent), var(--saas-shadow-sm, 0 1px 3px rgba(0,0,0,0.06));
+}
+#groupList .file-card:not(.is-empty):hover {
+  border-color: var(--acc);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--acc) 25%, transparent);
   transform: translateY(-2px);
 }
 #groupList .file-card .card-top-row {
