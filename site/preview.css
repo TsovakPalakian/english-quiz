@@ -10349,6 +10349,31 @@ html[data-notify-unread="0"] .shell-header-bell-btn {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
 }
+.chat-rail-profile-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+.chat-rail .user-profile-popover,
+.chat-rail-popover {
+  position: absolute !important;
+  left: calc(100% + 12px) !important;
+  top: 0 !important;
+  right: auto !important;
+  z-index: 10050 !important;
+  width: 320px !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2), 0 4px 12px rgba(0, 0, 0, 0.08) !important;
+  border-radius: 16px !important;
+}
+@media (max-width: 700px) {
+  .chat-rail .user-profile-popover,
+  .chat-rail-popover {
+    left: 58px !important;
+    width: min(290px, calc(100vw - 70px)) !important;
+  }
+}
 
 .popover-header {
   padding: 16px;

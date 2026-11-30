@@ -1061,7 +1061,31 @@
       return result;
     }
   };
-  el('msgProfile').onclick = settings;
+  const msgProf = el('msgProfile');
+  if (msgProf) {
+    msgProf.onclick = (e) => {
+      e.stopPropagation();
+      const popover = document.getElementById('chatRailProfilePopover') || document.getElementById('userProfilePopover');
+      if (popover) {
+        const willOpen = popover.hidden;
+        document.querySelectorAll('.user-profile-popover').forEach((p) => {
+          if (p !== popover) {
+            p.hidden = true;
+            const otherBtn = p.closest('.user-profile-pill-wrap')?.querySelector('.user-profile-pill, #msgProfile');
+            if (otherBtn) {
+              otherBtn.classList.remove('is-open');
+              otherBtn.setAttribute('aria-expanded', 'false');
+            }
+          }
+        });
+        popover.hidden = !willOpen;
+        msgProf.classList.toggle('is-open', willOpen);
+        msgProf.setAttribute('aria-expanded', String(willOpen));
+      } else {
+        settings();
+      }
+    };
+  }
   el('msgSettings').onclick = settings;
   el('msgNew').onclick = newChat;
   el('msgContacts').onclick = showContacts;

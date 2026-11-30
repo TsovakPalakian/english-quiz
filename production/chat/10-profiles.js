@@ -168,9 +168,11 @@
             escape(presence.title) +
             '"></span>'
           : '');
-      node.title = group ? 'Group photo' : p ? presence.title : (presence.title || 'Status unavailable');
+      if (node.id !== 'msgProfile') {
+        node.title = group ? 'Group photo' : p ? presence.title : (presence.title || 'Status unavailable');
+      }
       node.classList.toggle('has-avatar-photo', !!url);
-      if (url && !node.closest('.brand-account, .user-profile-pill-wrap, .user-profile-pill, .user-profile-popover, [data-mobile-profile-tab]')) {
+      if (url && !node.closest('#msgProfile, .brand-account, .user-profile-pill-wrap, .user-profile-pill, .user-profile-popover, [data-mobile-profile-tab]')) {
         node.setAttribute('role', 'button');
         node.tabIndex = 0;
       } else {
@@ -396,7 +398,7 @@
       const node = event.target.closest('[data-avatar-subject].has-avatar-photo');
       if (!node || node.closest('.brand-account')) return;
       if (node.closest('#messages .msg-room, #messages [data-contact-id], #messages [data-chat-group]')) return;
-      if (node.closest('.user-profile-pill-wrap, .user-profile-pill, .user-profile-popover, [data-mobile-profile-tab]')) return;
+      if (node.closest('#msgProfile, .user-profile-pill-wrap, .user-profile-pill, .user-profile-popover, [data-mobile-profile-tab]')) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       if (node.closest('#msgRoomAvatar, #msgTimeline')) {
@@ -413,7 +415,7 @@
       const node = event.target.closest('[data-avatar-subject].has-avatar-photo');
       if (!node || node.closest('.brand-account') || !['Enter', ' '].includes(event.key)) return;
       if (node.closest('#messages .msg-room, #messages [data-contact-id], #messages [data-chat-group]')) return;
-      if (node.closest('.user-profile-pill-wrap, .user-profile-pill, .user-profile-popover, [data-mobile-profile-tab]')) return;
+      if (node.closest('#msgProfile, .user-profile-pill-wrap, .user-profile-pill, .user-profile-popover, [data-mobile-profile-tab]')) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       if (node.closest('#msgRoomAvatar, #msgTimeline')) showInfo().catch(() => {});

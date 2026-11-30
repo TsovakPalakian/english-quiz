@@ -67,6 +67,9 @@
       interactiveAccount = interactive;
       badge();
     }
+    if (typeof window.paintUserProfilePill === 'function') {
+      window.paintUserProfilePill();
+    }
     document
       .querySelectorAll('[data-msg-open],#account [data-chat-blocked],#profile [data-chat-blocked]')
       .forEach((b) => (b.hidden = !current()));

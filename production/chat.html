@@ -12,7 +12,10 @@
           <svg viewBox="0 0 16 16" width="8" height="8" stroke="currentColor" stroke-width="2.0" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5H11.5V7M7 11.5H4.5V9M11.5 4.5L8 8M4.5 11.5L8 8"/></svg>
         </button>
       </div>
-      <button type="button" id="msgProfile" class="chat-avatar saas-btn" title="Settings" aria-label="Settings">Me</button>
+      <div class="user-profile-pill-wrap chat-rail-profile-wrap" id="chatRailProfileWrap">
+        <button type="button" id="msgProfile" class="chat-avatar saas-btn user-profile-pill" title="User profile and settings" aria-label="User profile and settings" aria-expanded="false" aria-haspopup="true">Me</button>
+        <div class="user-profile-popover chat-rail-popover" id="chatRailProfilePopover" role="menu" hidden></div>
+      </div>
       <button type="button" id="msgChats" class="chat-rail-item selected saas-btn" title="Chats"><i data-lucide="message-circle"></i><span>Chats</span></button>
       <button type="button" id="msgContacts" class="chat-rail-item saas-btn" title="Contacts"><i data-lucide="users-round"></i><span>Contacts</span></button>
       <div class="chat-rail-bottom">
