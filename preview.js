@@ -21331,9 +21331,21 @@ const STUDIO_CONSTELLATIONS = [{
         };
       }
 
+      popover.onclick = (e) => {
+        if (!e.target.closest('[data-profile-action]')) {
+          e.stopPropagation();
+        }
+      };
+
       popover.querySelectorAll('[data-status-val]').forEach(btn => {
         btn.onclick = (e) => {
+          e.preventDefault();
           e.stopPropagation();
+          popover.hidden = false;
+          if (pillBtn) {
+            pillBtn.classList.add('is-open');
+            pillBtn.setAttribute('aria-expanded', 'true');
+          }
           setUserStatus(btn.dataset.statusVal);
         };
       });
@@ -21469,11 +21481,13 @@ const STUDIO_CONSTELLATIONS = [{
   // Global listener for closing popover on outside click and Escape, plus Cmd+, / Ctrl+, shortcut
   (function initUserProfilePillEvents() {
     document.addEventListener('click', (e) => {
-      if (e.target.closest('.user-profile-pill-wrap')) return;
+      if (e.target.closest('.user-profile-pill-wrap, .user-profile-popover')) return;
       document.querySelectorAll('.user-profile-popover').forEach(popover => {
         if (!popover.hidden) {
           popover.hidden = true;
-          const pillBtn = popover.closest('.user-profile-pill-wrap')?.querySelector('.user-profile-pill, #msgProfile');
+          const pillBtn = popover.closest('.user-profile-pill-wrap')?.querySelector('.user-profile-pill, #msgProfile') ||
+                          document.getElementById('userProfilePill') ||
+                          document.getElementById('msgProfile');
           if (pillBtn) {
             pillBtn.classList.remove('is-open');
             pillBtn.setAttribute('aria-expanded', 'false');

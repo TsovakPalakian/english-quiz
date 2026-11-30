@@ -1067,6 +1067,9 @@
       e.stopPropagation();
       const popover = document.getElementById('chatRailProfilePopover') || document.getElementById('userProfilePopover');
       if (popover) {
+        if (!popover.innerHTML.trim() && typeof window.paintUserProfilePill === 'function') {
+          window.paintUserProfilePill();
+        }
         const willOpen = popover.hidden;
         document.querySelectorAll('.user-profile-popover').forEach((p) => {
           if (p !== popover) {

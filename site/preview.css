@@ -10477,7 +10477,10 @@ html[data-notify-unread="0"] .shell-header-bell-btn {
   display: flex;
   gap: 4px;
 }
-.popover-status-btn {
+.popover-status-btn,
+#messages .popover-status-btn,
+.chat-rail .popover-status-btn,
+.chat-rail-popover .popover-status-btn {
   border: 0;
   padding: 3px 8px;
   border-radius: 6px;
@@ -10487,26 +10490,44 @@ html[data-notify-unread="0"] .shell-header-bell-btn {
   color: var(--ink, #475569);
   cursor: pointer;
   transition: all 0.15s ease;
+  line-height: normal;
+  text-transform: none;
+  letter-spacing: normal;
 }
-.popover-status-btn:hover {
+.popover-status-btn:hover,
+#messages .popover-status-btn:hover,
+.chat-rail .popover-status-btn:hover,
+.chat-rail-popover .popover-status-btn:hover {
   background: var(--line, #e2e8f0);
 }
-.popover-status-btn.is-active {
+.popover-status-btn.is-active,
+#messages .popover-status-btn.is-active,
+.chat-rail .popover-status-btn.is-active,
+.chat-rail-popover .popover-status-btn.is-active {
   background: var(--acc, #4f46e5);
   color: #ffffff;
   font-weight: 600;
 }
-.popover-status-btn.is-active[data-status-val="online"] {
+.popover-status-btn.is-active[data-status-val="online"],
+#messages .popover-status-btn.is-active[data-status-val="online"],
+.chat-rail .popover-status-btn.is-active[data-status-val="online"],
+.chat-rail-popover .popover-status-btn.is-active[data-status-val="online"] {
   background: var(--ok, #10b981);
   color: #ffffff;
   font-weight: 600;
 }
-.popover-status-btn.is-active[data-status-val="in_class"] {
+.popover-status-btn.is-active[data-status-val="in_class"],
+#messages .popover-status-btn.is-active[data-status-val="in_class"],
+.chat-rail .popover-status-btn.is-active[data-status-val="in_class"],
+.chat-rail-popover .popover-status-btn.is-active[data-status-val="in_class"] {
   background: var(--warm, #f59e0b);
   color: #ffffff;
   font-weight: 600;
 }
-.popover-status-btn.is-active[data-status-val="away"] {
+.popover-status-btn.is-active[data-status-val="away"],
+#messages .popover-status-btn.is-active[data-status-val="away"],
+.chat-rail .popover-status-btn.is-active[data-status-val="away"],
+.chat-rail-popover .popover-status-btn.is-active[data-status-val="away"] {
   background: var(--mute, #64748b);
   color: #ffffff;
   font-weight: 600;
