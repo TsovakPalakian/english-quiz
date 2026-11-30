@@ -21125,9 +21125,6 @@ const STUDIO_CONSTELLATIONS = [{
     if (user.role === 'USER') {
       return { label: 'Student', roleName: 'Student', emoji: '🎒', class: 'role-student' };
     }
-    if ((typeof isDeveloper === 'function' && isDeveloper()) || user.role === 'DEVELOPER') {
-      return { label: 'Support', roleName: 'Support', emoji: '⚙️', class: 'role-admin' };
-    }
     const isTeacherUser = user.role === 'ADMIN' ||
       user.role === 'TEACHER' ||
       user.role === 'LEAD_INSTRUCTOR' ||
@@ -21137,6 +21134,9 @@ const STUDIO_CONSTELLATIONS = [{
       (typeof isTeacher === 'function' && isTeacher());
     if (isTeacherUser) {
       return { label: 'Teacher', roleName: 'Teacher', emoji: '📚', class: 'role-teacher' };
+    }
+    if ((typeof isDeveloper === 'function' && isDeveloper()) || user.role === 'DEVELOPER') {
+      return { label: 'Support', roleName: 'Support', emoji: '⚙️', class: 'role-admin' };
     }
     return { label: 'Student', roleName: 'Student', emoji: '🎒', class: 'role-student' };
   }
