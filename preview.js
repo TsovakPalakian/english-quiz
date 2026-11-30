@@ -21417,6 +21417,9 @@ const STUDIO_CONSTELLATIONS = [{
       const dotId = isMain ? 'pillStatusDot' : 'lmPillStatusDot';
       const popoverDotId = isMain ? 'popoverStatusDot' : 'lmPopoverStatusDot';
 
+      const existingPopover = host.querySelector('.user-profile-popover');
+      const wasOpen = Boolean(existingPopover && !existingPopover.hidden);
+
       const isUnread = document.documentElement.getAttribute('data-notify-unread') === '1';
       const bellHtml =
         '<button type="button" class="shell-header-bell-btn" id="' + (isMain ? 'shellHeaderNotifyBell' : ('lmNotifyBell_' + host.id)) + '" aria-label="Reminders and notifications" title="Reminders & Notifications"' + (isUnread ? '' : ' hidden') + '>' +
@@ -21430,7 +21433,7 @@ const STUDIO_CONSTELLATIONS = [{
       host.innerHTML =
         bellHtml +
         '<div class="user-profile-pill-wrap" id="' + wrapId + '"' + (isUnread ? ' hidden' : '') + '>' +
-          '<button type="button" class="user-profile-pill is-circle" id="' + pillId + '" aria-expanded="false" aria-haspopup="true" aria-label="User profile and settings" title="' + esc(name) + '">' +
+          '<button type="button" class="user-profile-pill is-circle' + (wasOpen ? ' is-open' : '') + '" id="' + pillId + '" aria-expanded="' + (wasOpen ? 'true' : 'false') + '" aria-haspopup="true" aria-label="User profile and settings" title="' + esc(name) + '">' +
             '<div class="pill-avatar-wrap">' +
               '<div class="pill-avatar-img chat-avatar' + (effectiveAvatar ? ' has-avatar-photo' : '') + '" data-avatar-subject="' + esc(user.id) + '" data-avatar-name="' + esc(name) + '">' + avatarContent + '</div>' +
               '<span class="pill-status-dot ' + statusInfo.dotClass + '" id="' + dotId + '"></span>' +
@@ -21439,7 +21442,7 @@ const STUDIO_CONSTELLATIONS = [{
             '<span class="pill-role-badge ' + role.class + '" hidden>' + esc(role.label) + '</span>' +
             '<svg class="pill-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" hidden><path d="M6 9l6 6 6-6"/></svg>' +
           '</button>' +
-          '<div class="user-profile-popover" id="' + popoverId + '" role="menu" hidden>' +
+          '<div class="user-profile-popover" id="' + popoverId + '" role="menu"' + (wasOpen ? '' : ' hidden') + '>' +
             buildPopoverHtml(popoverId, popoverDotId) +
           '</div>' +
         '</div>';
@@ -21463,8 +21466,14 @@ const STUDIO_CONSTELLATIONS = [{
 
     const chatPopover = document.getElementById('chatRailProfilePopover');
     if (chatPopover) {
+      const chatWasOpen = Boolean(chatPopover && !chatPopover.hidden);
       chatPopover.innerHTML = buildPopoverHtml('chatRailProfilePopover', 'chatRailPopoverDot');
+      chatPopover.hidden = !chatWasOpen;
       const chatPillBtn = document.getElementById('msgProfile');
+      if (chatPillBtn && chatWasOpen) {
+        chatPillBtn.classList.add('is-open');
+        chatPillBtn.setAttribute('aria-expanded', 'true');
+      }
       wirePopoverEvents(chatPopover, chatPillBtn);
     }
 
