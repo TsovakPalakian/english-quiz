@@ -10496,6 +10496,21 @@ html[data-notify-unread="0"] .shell-header-bell-btn {
   color: #ffffff;
   font-weight: 600;
 }
+.popover-status-btn.is-active[data-status-val="online"] {
+  background: var(--ok, #10b981);
+  color: #ffffff;
+  font-weight: 600;
+}
+.popover-status-btn.is-active[data-status-val="in_class"] {
+  background: var(--warm, #f59e0b);
+  color: #ffffff;
+  font-weight: 600;
+}
+.popover-status-btn.is-active[data-status-val="away"] {
+  background: var(--mute, #64748b);
+  color: #ffffff;
+  font-weight: 600;
+}
 
 .popover-menu-items {
   padding: 6px;

@@ -21125,21 +21125,17 @@ const STUDIO_CONSTELLATIONS = [{
     if (user.role === 'USER') {
       return { label: 'Student', roleName: 'Student', emoji: '🎒', class: 'role-student' };
     }
-    const isTeacherUser = user.role === 'TEACHER' ||
-      user.role === 'LEAD_INSTRUCTOR' ||
-      Boolean(user.leadInstructor) ||
-      profileAssignedTeacher(user, profileTeacherRows()) ||
-      (typeof user.isTeacher === 'function' && user.isTeacher());
-    if (isTeacherUser) {
-      return { label: 'Teacher', roleName: 'Teacher', emoji: '📚', class: 'role-teacher' };
-    }
     if ((typeof isDeveloper === 'function' && isDeveloper()) || user.role === 'DEVELOPER') {
       return { label: 'Support', roleName: 'Support', emoji: '⚙️', class: 'role-admin' };
     }
-    if (user.role === 'ADMIN') {
-      return { label: 'Support', roleName: 'Support', emoji: '⚙️', class: 'role-admin' };
-    }
-    if (typeof isTeacher === 'function' && isTeacher()) {
+    const isTeacherUser = user.role === 'ADMIN' ||
+      user.role === 'TEACHER' ||
+      user.role === 'LEAD_INSTRUCTOR' ||
+      Boolean(user.leadInstructor) ||
+      profileAssignedTeacher(user, profileTeacherRows()) ||
+      (typeof user.isTeacher === 'function' && user.isTeacher()) ||
+      (typeof isTeacher === 'function' && isTeacher());
+    if (isTeacherUser) {
       return { label: 'Teacher', roleName: 'Teacher', emoji: '📚', class: 'role-teacher' };
     }
     return { label: 'Student', roleName: 'Student', emoji: '🎒', class: 'role-student' };
@@ -21285,7 +21281,7 @@ const STUDIO_CONSTELLATIONS = [{
         '<div class="popover-menu-items">' +
           '<button type="button" class="popover-item is-highlight" data-profile-action="settings">' +
             '<div class="popover-item-main">' +
-              '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' +
+              '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' +
               '<span>Settings</span>' +
             '</div>' +
             '<span class="popover-kbd">⌘,</span>' +

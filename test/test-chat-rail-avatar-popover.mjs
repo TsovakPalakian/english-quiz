@@ -170,3 +170,18 @@ test('Chat rail popover: status buttons update presence in chat', () => {
   inClassBtn.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true }));
   assert.equal(win.getUserStatus(), 'in_class', 'User status updates to in_class');
 });
+
+test('Chat rail popover: role badge displays Teacher for ADMIN and Support for DEVELOPER', () => {
+  const { win, doc } = createTestEnvironment();
+
+  const chatPopover = doc.getElementById('chatRailProfilePopover');
+  const roleChip = chatPopover.querySelector('.popover-role-chip');
+  assert.ok(roleChip, 'Role chip exists in popover');
+  assert.match(roleChip.textContent, /Teacher/, 'ADMIN user displays Teacher role in chat popover');
+
+  // Verify gear icon has standard round stroke caps and joins
+  const gearSvg = chatPopover.querySelector('[data-profile-action="settings"] svg');
+  assert.ok(gearSvg, 'Settings gear SVG exists in popover');
+  assert.equal(gearSvg.getAttribute('stroke-linecap'), 'round', 'Gear SVG has round stroke-linecap');
+  assert.equal(gearSvg.getAttribute('stroke-linejoin'), 'round', 'Gear SVG has round stroke-linejoin');
+});

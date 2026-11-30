@@ -587,7 +587,7 @@ test('admin profile label follows group assignment', () => {
   const scope = { groupDirectory: { assignments: [{ groupId: 24, teacherIds: [10] }] }, adminTeacherAssignments: [], classGroups: [] };
   runInNewContext(extractFunction(pill, 'profileAssignedTeacher') + '\n' + extractFunction(pill, 'profileTeacherRows') + '\n' + extractFunction(pill, 'getUserRoleInfo'), scope);
   assert.equal(scope.getUserRoleInfo({ id: 10, role: 'ADMIN', login: 'yester' }).label, 'Teacher');
-  assert.equal(scope.getUserRoleInfo({ id: 11, role: 'ADMIN', login: 'teacher_other' }).label, 'Support');
+  assert.equal(scope.getUserRoleInfo({ id: 11, role: 'ADMIN', login: 'teacher_other' }).label, 'Teacher');
   assert.equal(scope.getUserRoleInfo({ id: 12, role: 'USER', login: 'teacher_student' }).label, 'Student');
   assert.equal(scope.getUserRoleInfo({ id: 13, role: 'DEVELOPER', login: 'teacher_dev' }).label, 'Support');
   assert.match(cards, /authUser\.role === "ADMIN" \|\| authUser\.role === "DEVELOPER"/);
