@@ -292,7 +292,7 @@ try{
     yield "63. .chat-edit-profile input[name=username] / fill";
     await page.locator('.chat-edit-profile input[name=username]').fill('@alice');await page.locator('[data-profile-save]').click();await page.locator('.chat-edit-profile [role=status]').filter({hasText:'Saved'}).waitFor();await page.locator('.user-settings [data-msg-close]').click();assert.equal(profiles.get(student.id).username,'@alice');
   yield "64. #msgProfile / click";
-  await page.locator('#msgProfile').click();await page.locator('.chat-avatar-dialog[open] img').waitFor();assert.equal(await page.locator('.chat-avatar-dialog img').evaluate(n=>n.naturalWidth),1024);await page.keyboard.press('Escape');
+  await page.locator('#msgProfile').click();await page.locator('#chatRailProfilePopover:not([hidden])').waitFor();assert.equal(await page.locator('#msgProfile img').evaluate(n=>n.naturalWidth),1024);await page.keyboard.press('Escape');await page.locator('#chatRailProfilePopover').waitFor({state:'hidden'});
     yield "65. checks";
     await Promise.resolve();
   assert.equal(await page.locator('#msgAnnouncement').count(),0);assert.match(await page.locator('[data-msg-category="learning"]').innerText(),/^Study alerts/);
