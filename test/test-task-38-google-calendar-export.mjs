@@ -91,6 +91,7 @@ test('TASK-38: Playwright UI visual test for Schedule Report Google Calendar URL
   const browser = await launchChromium(chromium);
   try {
     const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+    await page.clock.install({ time: new Date('2026-11-09T12:00:00Z') });
     const pageErrors = [];
     page.on('pageerror', err => pageErrors.push(err.message));
 
