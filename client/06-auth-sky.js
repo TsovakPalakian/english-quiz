@@ -158,6 +158,8 @@
 
   let activeGuideCon=null;
   let activeGuideTab='target';
+  let activeGuideView='main';
+  let pureSkyCon=null;
   let observerLat=40.1872;
   let observerLon=44.5152;
   let observerCity='Yerevan';
@@ -188,6 +190,70 @@
     };
     return map[sector]||sector;
   }
+  const skyPureBackBtn=document.createElement('button');
+  skyPureBackBtn.id='skyPureBackBtn';
+  skyPureBackBtn.type='button';
+  skyPureBackBtn.className='sky-pure-back-btn';
+  skyPureBackBtn.hidden=true;
+  skyPureBackBtn.setAttribute('aria-label','Back to Sky Tilt Guide');
+  skyPureBackBtn.setAttribute('title','Back');
+  skyPureBackBtn.innerHTML='<svg width="12" height="12" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="1.5" y1="1.5" x2="8.5" y2="8.5"/><line x1="8.5" y1="1.5" x2="1.5" y2="8.5"/></svg>';
+  document.body.append(skyPureBackBtn);
+
+  function renderConstellationTiltDetailSVG(con,tiltDeg){
+    const stars=con?.stars||[];
+    const conns=con?.connections||[];
+    if(!stars.length){
+      return `<svg class="tilt-detail-svg" viewBox="0 0 260 220" width="260" height="220"><circle cx="130" cy="102" r="88" stroke="rgba(197,168,104,0.32)" stroke-width="1.2" stroke-dasharray="4 5" fill="rgba(6,11,19,0.5)"/><line x1="130" y1="14" x2="130" y2="190" stroke="rgba(148,163,184,0.22)" stroke-width="1" stroke-dasharray="3 4"/><text x="130" y="25" text-anchor="middle" fill="#64748b" font-size="8.5">0° Upright</text><line x1="26" y1="192" x2="234" y2="192" stroke="rgba(197,168,104,0.75)" stroke-width="2"/><text x="130" y="207" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="600">Horizon Line</text></svg>`;
+    }
+    const origin=astro.centre(stars);
+    const points=stars.map(s=>{
+      const p=astro.project(s,origin)||{x:0,y:0};
+      return {id:s.id,x:p.x,y:p.y,mag:s.mag,bayer:s.bayer,name:s.name};
+    });
+    const minX=Math.min(...points.map(p=>p.x)),maxX=Math.max(...points.map(p=>p.x));
+    const minY=Math.min(...points.map(p=>p.y)),maxY=Math.max(...points.map(p=>p.y));
+    const span=Math.max(maxX-minX,maxY-minY,0.05);
+    const scale=108/span;
+    const cx=(minX+maxX)/2,cy=(minY+maxY)/2;
+    const byId=new Map(points.map(p=>[p.id,{
+      x:130+(p.x-cx)*scale,
+      y:102+(p.y-cy)*scale,
+      mag:p.mag,
+      bayer:p.bayer,
+      name:p.name
+    }]));
+    const lineElements=conns.map(([id1,id2])=>{
+      const s1=byId.get(id1),s2=byId.get(id2);
+      if(!s1||!s2)return '';
+      return `<line x1="${s1.x.toFixed(1)}" y1="${s1.y.toFixed(1)}" x2="${s2.x.toFixed(1)}" y2="${s2.y.toFixed(1)}" stroke="rgba(255,216,133,0.62)" stroke-width="2"/>`;
+    }).join('');
+    let alphaStar=null;
+    const starElements=Array.from(byId.values()).map(s=>{
+      const isAlpha=s.bayer==='α';
+      if(isAlpha&&!alphaStar)alphaStar=s;
+      const r=isAlpha?5.2:(s.mag<2?3.8:2.8);
+      const fill=isAlpha?'#ffd885':'#ffffff';
+      const halo=isAlpha?`<circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="9" fill="rgba(255,216,133,0.18)"/>`:'';
+      return `${halo}<circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="${r}" fill="${fill}"/>`;
+    }).join('');
+    const alphaLabel=alphaStar?`<text x="${alphaStar.x.toFixed(1)}" y="${(alphaStar.y+18).toFixed(1)}" text-anchor="middle" fill="#ffd885" font-size="9.5" font-weight="700">α ${alphaStar.name||''}</text>`:'';
+    return `
+      <svg class="tilt-detail-svg" viewBox="0 0 260 220" width="260" height="220">
+        <circle cx="130" cy="102" r="88" stroke="rgba(197,168,104,0.32)" stroke-width="1.2" stroke-dasharray="4 5" fill="rgba(6,11,19,0.5)"/>
+        <line x1="130" y1="14" x2="130" y2="190" stroke="rgba(148,163,184,0.22)" stroke-width="1" stroke-dasharray="3 4"/>
+        <text x="130" y="25" text-anchor="middle" fill="#64748b" font-size="8.5">0° Upright</text>
+        <line x1="26" y1="192" x2="234" y2="192" stroke="rgba(197,168,104,0.75)" stroke-width="2"/>
+        <text x="130" y="207" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="600">Horizon Line</text>
+        <g transform="rotate(${Math.round(tiltDeg)} 130 102)">
+          ${lineElements}
+          ${starElements}
+          ${alphaLabel}
+        </g>
+      </svg>
+    `;
+  }
+
   function renderConstellationFigureSVG(con,tiltDeg){
     const stars=con?.stars||[];
     const conns=con?.connections||[];
@@ -364,7 +430,7 @@
       `;
 
       const inst3=`
-        <div class="instrument-card">
+        <div class="instrument-card is-clickable" data-action="open-tilt" role="button" tabindex="0" title="Click to open Constellation Sky Tilt">
           <div class="instrument-tag">Step 3: What Shape to See</div>
           <div class="instrument-title">Constellation Sky Tilt</div>
           <div class="instrument-dial-container">
@@ -431,6 +497,81 @@
           <span>Click any visible constellation card to instantly open its real-time 3-Step Horizon Guide.</span>
         </div>
       `;
+    }
+
+    if(activeGuideTab==='target'&&activeGuideView==='tilt'){
+      const alphaStar=(targetCon.stars||[]).find(s=>s.bayer==='α')||(targetCon.stars||[])[0];
+      const anchorName=alphaStar?(alphaStar.name?`${alphaStar.name} (${alphaStar.bayer||'α'} ${targetCon.abbr})${alphaStar.mag!=null?' · '+(alphaStar.mag>=0?'+':'')+alphaStar.mag.toFixed(2)+'m':''}`:`${alphaStar.bayer||'α'} ${targetCon.abbr}`):(targetCon.brightestStar||'Alpha star');
+      const tiltDegRounded=Math.round(targetCoords.tilt);
+      const tiltSign=tiltDegRounded>=0?'+':'';
+      const tiltDir=tiltDegRounded>=0?'Clockwise':'Counter-Clockwise';
+      const tiltSummary=Math.abs(targetCoords.tilt)>20?'Appears tilted on its side above the horizon':'Appears nearly upright above the horizon';
+      const fistCount=Math.max(1,Math.round(Math.abs(targetCoords.altitude)/10));
+      const altRounded=Math.round(targetCoords.altitude);
+      const altSign=altRounded>=0?'+':'';
+
+      skyObserverModal.innerHTML=`
+        <div class="sky-obs-dialog sky-obs-dialog-tilt">
+          <div class="sky-obs-header">
+            <div class="sky-obs-title-group">
+              <div class="sky-obs-badge">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+                <span>STEP 3 · CONSTELLATION SKY TILT</span>
+              </div>
+              <h3 class="sky-obs-heading">Shape of <span class="sky-obs-target-name ${isVisible?'is-visible':'is-below'}">${targetCon.name}</span> in the Real Sky</h3>
+            </div>
+            <div class="sky-obs-header-actions">
+              <button type="button" class="sky-obs-back-btn" data-action="back-guide">← Back to 3-Step Guide</button>
+              <button type="button" class="sky-obs-close" aria-label="Close dialog" title="Close"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="1.5" y1="1.5" x2="8.5" y2="8.5"/><line x1="8.5" y1="1.5" x2="1.5" y2="8.5"/></svg></button>
+            </div>
+          </div>
+
+          <div class="sky-obs-content">
+            <div class="tilt-hero-card">
+              <div class="tilt-hero-top">
+                <span class="tilt-chip ${isVisible?'is-visible':'is-below'}">● ${isVisible?`Visible Now (${altSign}${altRounded}° Alt)`:`Below Horizon (${altRounded}° Alt)`}</span>
+                <span class="tilt-context">Facing ${Math.round(targetCoords.azimuth)}° ${targetSector} (${formatFaceDirection(targetSector)})</span>
+              </div>
+
+              <div class="tilt-figure-trigger" data-action="open-pure-sky" role="button" tabindex="0" title="Click to view constellation on the sky">
+                ${renderConstellationTiltDetailSVG(targetCon,targetCoords.tilt)}
+              </div>
+
+              <div class="tilt-value-row">
+                <div class="tilt-angle-big">${tiltSign}${tiltDegRounded}° ${tiltDir}</div>
+                <div class="tilt-subtitle">${tiltSummary}</div>
+              </div>
+            </div>
+
+            <div class="tilt-info-grid">
+              <div class="tilt-info-box">
+                <span class="tilt-info-k">Brightest Anchor Star</span>
+                <span class="tilt-info-v">${anchorName}</span>
+                <span class="tilt-info-sub">Highlighted in gold on the diagram</span>
+              </div>
+              <div class="tilt-info-box">
+                <span class="tilt-info-k">Where to Look First</span>
+                <span class="tilt-info-v">${Math.round(targetCoords.azimuth)}° ${targetSector} · ${altSign}${altRounded}° Elevation</span>
+                <span class="tilt-info-sub">~${fistCount} fist-widths ${isVisible?'above':'below'} the horizon</span>
+              </div>
+            </div>
+
+            <div class="sky-obs-tip">
+              <span class="tip-icon">💡</span>
+              <span class="tip-text"><strong>Shape Guide:</strong> Match this exact orientation to the night sky. Locate the gold anchor star first, then trace the connecting lines at a <strong>${tiltSign}${tiltDegRounded}° tilt</strong> relative to your local horizon.</span>
+            </div>
+          </div>
+
+          <div class="sky-obs-footer">
+            <span class="footer-note">Real-time horizon calculations updated every 60 seconds</span>
+            <div class="sky-obs-footer-btns">
+              <button type="button" class="sky-obs-back-btn" data-action="back-guide">← Back</button>
+              <button type="button" class="sky-obs-done-btn">Done</button>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
     }
 
     skyObserverModal.innerHTML=`
@@ -505,9 +646,10 @@
       guideTimerId=null;
     }
   }
-  function openSkyObserverModal(con){
+  function openSkyObserverModal(con,tab='target',view='main'){
     activeGuideCon=con||activeGuideCon||catalogue.find(c=>c.abbr==='Ori')||catalogue[0];
-    activeGuideTab='target';
+    activeGuideTab=tab;
+    activeGuideView=view;
     skyObserverModal.hidden=false;
     skyObserverModal.classList.add('is-open');
     renderSkyObserverModal();
@@ -518,6 +660,28 @@
     skyObserverModal.hidden=true;
     stopSkyObserverTimer();
   }
+  function enterPureConstellationView(con){
+    pureSkyCon=con||activeGuideCon||catalogue.find(c=>c.abbr==='Ori')||catalogue[0];
+    frozen={constellation:pureSkyCon,at:performance.now(),resumeAt:null};
+    document.body.classList.add('sky-pure-constellation');
+    skyPureBackBtn.hidden=false;
+    closeSkyObserverModal();
+    sync();
+  }
+  function exitPureConstellationView(){
+    if(!pureSkyCon)return;
+    const returnCon=pureSkyCon;
+    pureSkyCon=null;
+    frozen=null;
+    document.body.classList.remove('sky-pure-constellation');
+    skyPureBackBtn.hidden=true;
+    sync();
+    openSkyObserverModal(returnCon,'target','tilt');
+  }
+
+  skyPureBackBtn.addEventListener('click',()=>{
+    exitPureConstellationView();
+  });
 
   skyObserverModal.addEventListener('click',e=>{
     if(e.target===skyObserverModal){
@@ -528,11 +692,26 @@
       closeSkyObserverModal();
       return;
     }
+    if(e.target.closest('[data-action="open-tilt"]')){
+      activeGuideView='tilt';
+      renderSkyObserverModal();
+      return;
+    }
+    if(e.target.closest('[data-action="back-guide"]')){
+      activeGuideView='main';
+      renderSkyObserverModal();
+      return;
+    }
+    if(e.target.closest('[data-action="open-pure-sky"]')){
+      enterPureConstellationView(activeGuideCon);
+      return;
+    }
     const tabBtn=e.target.closest('.sky-tab-btn');
     if(tabBtn){
       const tab=tabBtn.dataset.tab;
       if(tab&&tab!==activeGuideTab){
         activeGuideTab=tab;
+        activeGuideView='main';
         renderSkyObserverModal();
       }
       return;
@@ -544,6 +723,7 @@
       if(target){
         activeGuideCon=target;
         activeGuideTab='target';
+        activeGuideView='main';
         renderSkyObserverModal();
         canvas.dispatchEvent(new CustomEvent('sky:select-constellation',{detail:{abbr}}));
       }
@@ -558,6 +738,16 @@
     if(timeBlock){
       renderSkyObserverModal();
       return;
+    }
+  });
+
+  skyObserverModal.addEventListener('keydown',e=>{
+    if(e.key==='Enter'||e.key===' '){
+      const trigger=e.target.closest('[data-action="open-tilt"],[data-action="open-pure-sky"]');
+      if(trigger){
+        e.preventDefault();
+        trigger.click();
+      }
     }
   });
 
@@ -746,7 +936,7 @@
   const constellationScale=2;
   const skyPan={x:0,y:0};let touch=null;
   function pan(event,dx,dy){
-    if(!document.body.matches('.guest-home,.guest-auth')||event.target.closest('input,textarea,select'))return;
+    if(!document.body.matches('.guest-home,.guest-auth')||event.target.closest('input,textarea,select,.sky-observer-modal')||!skyObserverModal.hidden)return;
     const form=event.target.closest('#accountBody');
     if(form&&form.scrollHeight>form.clientHeight+1)return;
     event.preventDefault();skyPan.x=(skyPan.x+dx)%(innerWidth+12);skyPan.y=(skyPan.y+dy)%(innerHeight+12);
@@ -767,6 +957,7 @@
     return c;
   }
   function uiBoxes(mode){
+    if(document.body.classList.contains('sky-pure-constellation'))return [];
     const brand=mode==='home'?'#home .studio-brand':'#account .auth-brand';
     const roots=[...document.querySelectorAll(brand+','+(mode==='home'?'#homeAuth':'#accountBody')+',.site-copyright,#feedbackFloatingTrigger')];
     return roots
@@ -777,6 +968,7 @@
       }).filter(r=>r.width&&r.height);
   }
   function textBoxes(){
+    if(document.body.classList.contains('sky-pure-constellation'))return [];
     const result=[];
     for(const root of document.querySelectorAll('.site-copyright')){
       const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
@@ -804,7 +996,7 @@
     canvas.dataset.skyFlybyDelay=String(firstDelay);
     let textRects=textBoxes();
     refreshText=()=>{textRects=textBoxes();if(motion.matches)redraw?.();};
-    const logoRects=[...document.querySelectorAll(mode==='home'?'#home .studio-brand .brand-mark':'#account .auth-brand .brand-mark')].map(n=>n.getBoundingClientRect()).filter(r=>r.width&&r.height).map(pad);
+    const logoRects=document.body.classList.contains('sky-pure-constellation')?[]:[...document.querySelectorAll(mode==='home'?'#home .studio-brand .brand-mark':'#account .auth-brand .brand-mark')].map(n=>n.getBoundingClientRect()).filter(r=>r.width&&r.height).map(pad);
     const backgroundObstacles=logoRects.map(r=>geometry.shape((r.left+r.right)/2,(r.top+r.bottom)/2,(r.right-r.left)/2,(r.bottom-r.top)/2,'rounded'));
     const inside=p=>obstacles.some(o=>geometry.contains(p,o.points));
     const labelContains=p=>labels.some(b=>p.x>b.left-4&&p.x<b.right+4&&p.y>b.top-4&&p.y<b.bottom+4);
@@ -1102,7 +1294,7 @@
       if(frozen)frozen.resumeAt=null;
     }
     function resumeReturn(){
-      if(!frozen||inspected||inspectedCon||document.hidden||!document.hasFocus())return;
+      if(!frozen||inspected||inspectedCon||document.hidden||!document.hasFocus()||document.body.classList.contains('sky-pure-constellation'))return;
       if(frozen.resumeAt===null)frozen.resumeAt=performance.now()+5000;
       clearTimeout(freezeTimer);
       freezeTimer=setTimeout(()=>{
@@ -1739,6 +1931,10 @@
         let changed=false;
         if(inspected){hideInspector();changed=true;}
         if(inspectedCon){cancelConHide();hideConInspector();changed=true;}
+        if(!changed&&document.body.classList.contains('sky-pure-constellation')){
+          exitPureConstellationView();
+          return;
+        }
         if(changed&&motion.matches)redraw?.();
       }
     };
