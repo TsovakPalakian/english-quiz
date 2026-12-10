@@ -42,7 +42,11 @@ test('Sky Observer Guide: List Scroll, Sky Tilt View, and Pure Constellation Mod
 
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.wheel(0, 240);
-      await page.waitForTimeout(150);
+      await page.waitForFunction(
+        (prev) => (document.querySelector('.visible-constellations-grid')?.scrollTop || 0) > prev,
+        before.scrollTop,
+        { timeout: 3000 }
+      );
 
       const afterScrollTop = await page.evaluate(() => document.querySelector('.visible-constellations-grid').scrollTop);
       assert.ok(afterScrollTop > before.scrollTop, `Expected scrollTop to increase (before=${before.scrollTop}, after=${afterScrollTop})`);
