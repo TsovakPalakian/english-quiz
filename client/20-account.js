@@ -90,6 +90,7 @@
       if (archivePreviewContext && (archivePreviewContext.actor !== authUser?.id || archivePreviewContext.generation !== viewGen || viewAccount)) closeArchivePreview();
       const allow = isDeveloper();
       const student = !!(authUser && authUser.role === "USER" && !viewAccount);
+      const viewingStudent = !!(authUser && ["ADMIN", "DEVELOPER"].includes(authUser.role) && viewAccount && viewAccount.role === "USER");
       const staff = !!(authUser && ["ADMIN", "DEVELOPER"].includes(authUser.role) && !viewAccount);
       document.querySelectorAll('[data-shell-settings-open]').forEach(button=>{button.hidden=!authUser;});
       document.querySelectorAll('.side-search').forEach(field=>{field.hidden=!authUser;});
@@ -98,7 +99,8 @@
       document.querySelectorAll('[data-teacher-only]').forEach(el => { el.hidden = !isTeacher() || !!viewAccount; });
       document.querySelectorAll("[data-nav-role]").forEach((el) => {
         const role = el.dataset.navRole;
-        el.hidden = role === "student" ? !student : role === "staff" ? !staff : false;
+        const isGroupsJump = el.dataset.jump === "groups";
+        el.hidden = role === "student" ? !(student || viewingStudent) : role === "staff" ? !(staff || (viewingStudent && isGroupsJump)) : false;
       });
       refreshAccountsCount();
       document.querySelectorAll("[data-archive-only]").forEach((el) => { el.hidden = !authUser || !!viewAccount || el.dataset.navRole === 'staff' && !staff; });

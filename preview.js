@@ -3181,7 +3181,9 @@ return {emptyReviewItems,renderReviewItems,readReviewItems,editReviewItems,revie
         if(['groups','exams','library','stats','days','allwords','wordcollections','tenses','speakout'].includes(button.dataset.jump)||button.id==='homeStudy'){
           const role=button.dataset.navRole;
           const isDevBtn=button.hasAttribute('data-developer-only');
-          const allowed=isDevBtn?(!viewAccount&&authUser?.role==='DEVELOPER'):(!role||!viewAccount&&(role==='student'?authUser?.role==='USER':['ADMIN','DEVELOPER'].includes(authUser?.role)));
+          const viewingStudent=!!(authUser&&['ADMIN','DEVELOPER'].includes(authUser.role)&&viewAccount&&viewAccount.role==='USER');
+          const isGroupsJump=button.dataset.jump==='groups';
+          const allowed=isDevBtn?(!viewAccount&&authUser?.role==='DEVELOPER'):(!role||(viewingStudent&&(role==='student'||isGroupsJump))||(!viewAccount&&(role==='student'?authUser?.role==='USER':['ADMIN','DEVELOPER'].includes(authUser?.role))));
           button.hidden=!authUser||!allowed;
         }
       });
@@ -21566,6 +21568,7 @@ const STUDIO_CONSTELLATIONS = [{
       if (archivePreviewContext && (archivePreviewContext.actor !== authUser?.id || archivePreviewContext.generation !== viewGen || viewAccount)) closeArchivePreview();
       const allow = isDeveloper();
       const student = !!(authUser && authUser.role === "USER" && !viewAccount);
+      const viewingStudent = !!(authUser && ["ADMIN", "DEVELOPER"].includes(authUser.role) && viewAccount && viewAccount.role === "USER");
       const staff = !!(authUser && ["ADMIN", "DEVELOPER"].includes(authUser.role) && !viewAccount);
       document.querySelectorAll('[data-shell-settings-open]').forEach(button=>{button.hidden=!authUser;});
       document.querySelectorAll('.side-search').forEach(field=>{field.hidden=!authUser;});
@@ -21574,7 +21577,8 @@ const STUDIO_CONSTELLATIONS = [{
       document.querySelectorAll('[data-teacher-only]').forEach(el => { el.hidden = !isTeacher() || !!viewAccount; });
       document.querySelectorAll("[data-nav-role]").forEach((el) => {
         const role = el.dataset.navRole;
-        el.hidden = role === "student" ? !student : role === "staff" ? !staff : false;
+        const isGroupsJump = el.dataset.jump === "groups";
+        el.hidden = role === "student" ? !(student || viewingStudent) : role === "staff" ? !(staff || (viewingStudent && isGroupsJump)) : false;
       });
       refreshAccountsCount();
       document.querySelectorAll("[data-archive-only]").forEach((el) => { el.hidden = !authUser || !!viewAccount || el.dataset.navRole === 'staff' && !staff; });
@@ -24888,6 +24892,10 @@ const STUDIO_CONSTELLATIONS = [{
         syncQueue.length = 0;
         return stashDeveloper().then(() => {
           rememberView(user);
+          if (typeof classGroups !== "undefined") classGroups = [];
+          if (typeof classGroupsReady !== "undefined") classGroupsReady = false;
+          if (typeof classGroupId !== "undefined") classGroupId = 0;
+          if (typeof examReady !== "undefined") examReady = false;
           examResetWork();
           examPullWork();
           const openedGen = viewGen;
@@ -24905,6 +24913,8 @@ const STUDIO_CONSTELLATIONS = [{
             viewSwitching = false;
             accountReady = true;
             lmPullFromServer();
+            if (typeof groupPull === "function") groupPull(true);
+            if (typeof examPull === "function") examPull();
             paintViewBar();
             paintTexts();
             show("home");
@@ -24919,6 +24929,10 @@ const STUDIO_CONSTELLATIONS = [{
         }).catch(() => {
           viewAccount = null;
           viewGen += 1;
+          if (typeof classGroups !== "undefined") classGroups = [];
+          if (typeof classGroupsReady !== "undefined") classGroupsReady = false;
+          if (typeof classGroupId !== "undefined") classGroupId = 0;
+          if (typeof examReady !== "undefined") examReady = false;
           examResetWork();
           forgetViewFlags();
           const done = () => {
@@ -24950,6 +24964,10 @@ const STUDIO_CONSTELLATIONS = [{
         return restoreDeveloper().then(() => {
           viewAccount = null;
           viewGen += 1;
+          if (typeof classGroups !== "undefined") classGroups = [];
+          if (typeof classGroupsReady !== "undefined") classGroupsReady = false;
+          if (typeof classGroupId !== "undefined") classGroupId = 0;
+          if (typeof examReady !== "undefined") examReady = false;
           examResetWork();
           examPullWork();
           forgetViewFlags();
@@ -24975,6 +24993,8 @@ const STUDIO_CONSTELLATIONS = [{
           show("home");
           if (window.paintLmDays) window.paintLmDays();
           lmPullFromServer();
+          if (typeof groupPull === "function") groupPull(true);
+          if (typeof examPull === "function") examPull();
           // Reconcile shared quizzes after restore: keep teacher local-only keys, prefer server elsewhere.
           return accountFetch("/api/me/state?summary=1").then((state) => {
             installCardQuizzes(state && state.stats && state.stats.cardQuizzes);
@@ -44682,9 +44702,10 @@ if(typeof window!=='undefined'){
       const recent=document.getElementById('homeRecentList'),rows=homeRecentItems();
       if(recent)recent.innerHTML=rows.length?rows.map(row=>'<button class="home-recent-row" type="button" data-jump="'+row.screen+'"><span class="home-recent-mark" aria-hidden="true">'+homeScreenLabels[row.screen].slice(0,2).toUpperCase()+'</span><span><b>'+homeScreenLabels[row.screen]+'</b><small>Opened on this device</small></span><time class="saas-badge saas-badge-muted" datetime="'+new Date(row.at).toISOString()+'">'+esc(new Date(row.at).toLocaleDateString('en-GB',{day:'2-digit',month:'short'}))+'</time></button>').join(''):'<p class="hint">No recent activity on this device.</p>';
       const student=authUser?.role==='USER'&&!viewAccount;
-      document.querySelectorAll('[data-home-continue]').forEach(node=>{node.dataset.jump=student?'days':'groups';node.hidden=!authUser;});
+      const studentView=student||!!(authUser&&['ADMIN','DEVELOPER'].includes(authUser.role)&&viewAccount?.role==='USER');
+      document.querySelectorAll('[data-home-continue]').forEach(node=>{node.dataset.jump=studentView?'days':'groups';node.hidden=!authUser;});
       document.querySelectorAll('[data-home-groups]').forEach(node=>{node.dataset.jump='groups';node.hidden=!authUser;});
-      document.querySelectorAll('[data-home-group-open]').forEach(node=>{node.dataset.jump=student?'days':'groups';node.hidden=!authUser;});
+      document.querySelectorAll('[data-home-group-open]').forEach(node=>{node.dataset.jump=studentView?'days':'groups';node.hidden=!authUser;});
       const open=document.querySelector('[data-home-group-open]');if(open)open.disabled=!group;
       wireMasteryBanner({pct});
       if(student)fetchWarmupData().then(()=>renderWarmupCard()).catch(()=>{});

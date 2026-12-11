@@ -68,7 +68,9 @@
         if(['groups','exams','library','stats','days','allwords','wordcollections','tenses','speakout'].includes(button.dataset.jump)||button.id==='homeStudy'){
           const role=button.dataset.navRole;
           const isDevBtn=button.hasAttribute('data-developer-only');
-          const allowed=isDevBtn?(!viewAccount&&authUser?.role==='DEVELOPER'):(!role||!viewAccount&&(role==='student'?authUser?.role==='USER':['ADMIN','DEVELOPER'].includes(authUser?.role)));
+          const viewingStudent=!!(authUser&&['ADMIN','DEVELOPER'].includes(authUser.role)&&viewAccount&&viewAccount.role==='USER');
+          const isGroupsJump=button.dataset.jump==='groups';
+          const allowed=isDevBtn?(!viewAccount&&authUser?.role==='DEVELOPER'):(!role||(viewingStudent&&(role==='student'||isGroupsJump))||(!viewAccount&&(role==='student'?authUser?.role==='USER':['ADMIN','DEVELOPER'].includes(authUser?.role))));
           button.hidden=!authUser||!allowed;
         }
       });

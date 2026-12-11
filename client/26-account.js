@@ -75,6 +75,10 @@
         syncQueue.length = 0;
         return stashDeveloper().then(() => {
           rememberView(user);
+          if (typeof classGroups !== "undefined") classGroups = [];
+          if (typeof classGroupsReady !== "undefined") classGroupsReady = false;
+          if (typeof classGroupId !== "undefined") classGroupId = 0;
+          if (typeof examReady !== "undefined") examReady = false;
           examResetWork();
           examPullWork();
           const openedGen = viewGen;
@@ -92,6 +96,8 @@
             viewSwitching = false;
             accountReady = true;
             lmPullFromServer();
+            if (typeof groupPull === "function") groupPull(true);
+            if (typeof examPull === "function") examPull();
             paintViewBar();
             paintTexts();
             show("home");
@@ -106,6 +112,10 @@
         }).catch(() => {
           viewAccount = null;
           viewGen += 1;
+          if (typeof classGroups !== "undefined") classGroups = [];
+          if (typeof classGroupsReady !== "undefined") classGroupsReady = false;
+          if (typeof classGroupId !== "undefined") classGroupId = 0;
+          if (typeof examReady !== "undefined") examReady = false;
           examResetWork();
           forgetViewFlags();
           const done = () => {
@@ -137,6 +147,10 @@
         return restoreDeveloper().then(() => {
           viewAccount = null;
           viewGen += 1;
+          if (typeof classGroups !== "undefined") classGroups = [];
+          if (typeof classGroupsReady !== "undefined") classGroupsReady = false;
+          if (typeof classGroupId !== "undefined") classGroupId = 0;
+          if (typeof examReady !== "undefined") examReady = false;
           examResetWork();
           examPullWork();
           forgetViewFlags();
@@ -162,6 +176,8 @@
           show("home");
           if (window.paintLmDays) window.paintLmDays();
           lmPullFromServer();
+          if (typeof groupPull === "function") groupPull(true);
+          if (typeof examPull === "function") examPull();
           // Reconcile shared quizzes after restore: keep teacher local-only keys, prefer server elsewhere.
           return accountFetch("/api/me/state?summary=1").then((state) => {
             installCardQuizzes(state && state.stats && state.stats.cardQuizzes);

@@ -286,9 +286,10 @@
       const recent=document.getElementById('homeRecentList'),rows=homeRecentItems();
       if(recent)recent.innerHTML=rows.length?rows.map(row=>'<button class="home-recent-row" type="button" data-jump="'+row.screen+'"><span class="home-recent-mark" aria-hidden="true">'+homeScreenLabels[row.screen].slice(0,2).toUpperCase()+'</span><span><b>'+homeScreenLabels[row.screen]+'</b><small>Opened on this device</small></span><time class="saas-badge saas-badge-muted" datetime="'+new Date(row.at).toISOString()+'">'+esc(new Date(row.at).toLocaleDateString('en-GB',{day:'2-digit',month:'short'}))+'</time></button>').join(''):'<p class="hint">No recent activity on this device.</p>';
       const student=authUser?.role==='USER'&&!viewAccount;
-      document.querySelectorAll('[data-home-continue]').forEach(node=>{node.dataset.jump=student?'days':'groups';node.hidden=!authUser;});
+      const studentView=student||!!(authUser&&['ADMIN','DEVELOPER'].includes(authUser.role)&&viewAccount?.role==='USER');
+      document.querySelectorAll('[data-home-continue]').forEach(node=>{node.dataset.jump=studentView?'days':'groups';node.hidden=!authUser;});
       document.querySelectorAll('[data-home-groups]').forEach(node=>{node.dataset.jump='groups';node.hidden=!authUser;});
-      document.querySelectorAll('[data-home-group-open]').forEach(node=>{node.dataset.jump=student?'days':'groups';node.hidden=!authUser;});
+      document.querySelectorAll('[data-home-group-open]').forEach(node=>{node.dataset.jump=studentView?'days':'groups';node.hidden=!authUser;});
       const open=document.querySelector('[data-home-group-open]');if(open)open.disabled=!group;
       wireMasteryBanner({pct});
       if(student)fetchWarmupData().then(()=>renderWarmupCard()).catch(()=>{});
