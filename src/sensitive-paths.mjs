@@ -1,5 +1,5 @@
 const privateDirectory=new Set(['.git','.svn','.hg','.ssh','.aws','actuator']);
-const privateFile=new Set(['.npmrc','.pypirc','.netrc','.htpasswd','.dev.vars','wrangler.toml','wrangler.json','wrangler.jsonc','auth.json','postman.json','env','config.js','health','health.json']);
+const privateFile=new Set(['.npmrc','.pypirc','.netrc','.htpasswd','.dev.vars','.git-credentials','wrangler.toml','wrangler.json','wrangler.jsonc','auth.json','postman.json','package.json','appsettings.json','env','config.js','health','health.json']);
 const probeApiPrefix=/^\/api\/(?:org|alert-notifications|datasources|contents|2\.0\/mlflow)(?:\/|$)/;
 
 export function isSensitiveFileProbe(request){
