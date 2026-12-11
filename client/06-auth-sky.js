@@ -160,6 +160,12 @@
   let activeGuideTab='target';
   let activeGuideView='main';
   let pureSkyCon=null;
+  let liveCompassActive=false;
+  let liveCompassHeading=null;
+  let liveElevationActive=false;
+  let liveElevationPitch=null;
+  let sensorStatusNote='';
+  let orientationListener=null;
   let observerLat=40.1872;
   let observerLon=44.5152;
   let observerCity='Yerevan';
@@ -298,6 +304,186 @@
       </svg>
     `;
   }
+  function renderCompassDetailSVG(azimuthDeg,liveHeading=null){
+    const rot=liveHeading!==null?-Math.round(liveHeading):0;
+    const targetRot=Math.round(azimuthDeg);
+    const hasLive=liveHeading!==null;
+    const diff=hasLive?((azimuthDeg-liveHeading+540)%360)-180:null;
+    const aligned=diff!==null&&Math.abs(diff)<=10;
+    return `
+      <svg class="compass-detail-svg" viewBox="0 0 220 220" width="210" height="210">
+        <circle cx="110" cy="110" r="92" fill="rgba(6,11,19,0.85)" stroke="${aligned?'#4ade80':'rgba(197,168,104,0.45)'}" stroke-width="1.4"/>
+        <circle cx="110" cy="110" r="76" fill="none" stroke="rgba(197,168,104,0.18)" stroke-width="1" stroke-dasharray="3 4"/>
+        <g class="compass-dial-rotator" transform="rotate(${rot} 110 110)">
+          <line x1="110" y1="18" x2="110" y2="28" stroke="#ffd885" stroke-width="2"/>
+          <line x1="110" y1="192" x2="110" y2="202" stroke="rgba(197,168,104,0.6)" stroke-width="1.5"/>
+          <line x1="18" y1="110" x2="28" y2="110" stroke="rgba(197,168,104,0.6)" stroke-width="1.5"/>
+          <line x1="192" y1="110" x2="202" y2="110" stroke="rgba(197,168,104,0.6)" stroke-width="1.5"/>
+          <line x1="175" y1="45" x2="169" y2="51" stroke="rgba(148,163,184,0.45)" stroke-width="1"/>
+          <line x1="175" y1="175" x2="169" y2="169" stroke="rgba(148,163,184,0.45)" stroke-width="1"/>
+          <line x1="45" y1="175" x2="51" y2="169" stroke="rgba(148,163,184,0.45)" stroke-width="1"/>
+          <line x1="45" y1="45" x2="51" y2="51" stroke="rgba(148,163,184,0.45)" stroke-width="1"/>
+          <text x="110" y="42" text-anchor="middle" fill="#ffd885" font-size="13" font-weight="800">N</text>
+          <text x="180" y="114" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700">E</text>
+          <text x="110" y="185" text-anchor="middle" fill="#4ade80" font-size="13" font-weight="800">S</text>
+          <text x="40" y="114" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700">W</text>
+          <text x="160" y="60" text-anchor="middle" fill="#64748b" font-size="8.5">NE</text>
+          <text x="160" y="166" text-anchor="middle" fill="#64748b" font-size="8.5">SE</text>
+          <text x="60" y="166" text-anchor="middle" fill="#64748b" font-size="8.5">SW</text>
+          <text x="60" y="60" text-anchor="middle" fill="#64748b" font-size="8.5">NW</text>
+          <g transform="rotate(${targetRot} 110 110)">
+            <polygon points="110,36 101,110 119,110" fill="${aligned?'#4ade80':'#ffd885'}"/>
+            <polygon points="110,184 101,110 119,110" fill="rgba(197,168,104,0.28)"/>
+            <circle cx="110" cy="110" r="6" fill="${aligned?'#4ade80':'#ffd885'}"/>
+            <circle cx="110" cy="110" r="2.5" fill="#090f18"/>
+          </g>
+        </g>
+        ${hasLive?'<polygon points="110,8 105,17 115,17" fill="#4ade80"/>':''}
+      </svg>
+    `;
+  }
+  function renderAltitudeDetailSVG(altDeg,livePitch=null){
+    const clampedAlt=Math.max(-30,Math.min(90,altDeg));
+    const isBelow=clampedAlt<0;
+    const rad=Math.abs(clampedAlt)*(Math.PI/180);
+    const len=118;
+    const px=36+len*Math.cos(rad);
+    const py=isBelow?148+Math.min(22,len*Math.sin(rad)):148-len*Math.sin(rad);
+    const pointerColor=isBelow?'#f59e0b':'#4ade80';
+    let liveRay='';
+    if(livePitch!==null){
+      const lp=Math.max(-20,Math.min(90,livePitch));
+      const lrad=Math.abs(lp)*(Math.PI/180);
+      const lx=36+104*Math.cos(lrad);
+      const ly=lp<0?148+Math.min(20,104*Math.sin(lrad)):148-104*Math.sin(lrad);
+      liveRay=`<line x1="36" y1="148" x2="${lx.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="#ffd885" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round"/><circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.5" fill="#ffd885"/>`;
+    }
+    return `
+      <svg class="altitude-detail-svg" viewBox="0 0 240 175" width="230" height="165">
+        <path d="M 36 148 A 118 118 0 0 1 154 30" fill="none" stroke="rgba(197,168,104,0.3)" stroke-width="1.2" stroke-dasharray="3 4"/>
+        <path d="M 36 148 A 70 70 0 0 1 106 78" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="1"/>
+        <line x1="22" y1="148" x2="175" y2="148" stroke="rgba(197,168,104,0.75)" stroke-width="2"/>
+        <line x1="36" y1="148" x2="36" y2="20" stroke="rgba(197,168,104,0.35)" stroke-width="1.2"/>
+        <text x="180" y="151" fill="#94a3b8" font-size="9.5" font-weight="600">0° Horizon</text>
+        <text x="44" y="25" fill="#ffd885" font-size="9.5" font-weight="700">90° Zenith</text>
+        <text x="132" y="66" fill="#64748b" font-size="8.5">45°</text>
+        ${liveRay}
+        <line x1="36" y1="148" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="${pointerColor}" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="5" fill="${pointerColor}"/>
+        <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="9" fill="${isBelow?'rgba(245,158,11,0.2)':'rgba(74,222,128,0.2)'}"/>
+        <circle cx="36" cy="148" r="4.5" fill="${pointerColor}"/>
+        <text x="${Math.min(185,px+12).toFixed(1)}" y="${Math.max(36,py+6).toFixed(1)}" fill="${pointerColor}" font-size="11" font-weight="800">${Math.round(altDeg)>=0?'+':''}${Math.round(altDeg)}°</text>
+      </svg>
+    `;
+  }
+  function renderVisibilityArcSVG(origin,now){
+    const samples=[];
+    for(let h=-6;h<=12;h+=1){
+      const t=new Date(now.getTime()+h*3600000);
+      const hc=astro.horizontalCoords(origin.ra,origin.dec,t,observerLat,observerLon);
+      samples.push({h,alt:hc.altitude});
+    }
+    const toX=h=>16+((h+6)/18)*468;
+    const toY=alt=>{
+      const clamped=Math.max(-45,Math.min(90,alt));
+      return 42-(clamped/90)*32;
+    };
+    const pts=samples.map(s=>`${toX(s.h).toFixed(1)},${toY(s.alt).toFixed(1)}`).join(' ');
+    const nowSample=samples.find(s=>s.h===0)||samples[6];
+    const nowX=toX(0),nowY=toY(nowSample.alt);
+    const nowAlt=Math.round(nowSample.alt);
+    return `
+      <svg class="visibility-arc-svg" viewBox="0 0 500 68" width="100%" height="64">
+        <line x1="16" y1="42" x2="484" y2="42" stroke="rgba(197,168,104,0.35)" stroke-width="1" stroke-dasharray="3 3"/>
+        <polyline points="${pts}" fill="none" stroke="rgba(74,222,128,0.68)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="4.5" fill="#ffd885"/>
+        <text x="${nowX.toFixed(1)}" y="${Math.max(12,nowY-8).toFixed(1)}" text-anchor="middle" fill="#ffd885" font-size="8.5" font-weight="700">Now ${nowAlt>=0?'+':''}${nowAlt}°</text>
+        <text x="16" y="64" fill="#64748b" font-size="8">-6h</text>
+        <text x="242" y="64" fill="#94a3b8" font-size="8">Horizon 0°</text>
+        <text x="466" y="64" fill="#64748b" font-size="8">+12h</text>
+      </svg>
+    `;
+  }
+  function formatHandRuleMeasure(altDeg){
+    const absAlt=Math.max(0,Math.round(Math.abs(altDeg)));
+    const spans=Math.floor(absAlt/25);
+    const rem=absAlt%25;
+    const fists=Math.max(1,Math.round(absAlt/10));
+    let primary='';
+    if(spans>0&&rem>0)primary=`${spans} hand-span${spans>1?'s':''} + ${rem}°`;
+    else if(spans>0)primary=`${spans} hand-span${spans>1?'s':''}`;
+    else primary=`${fists} fist-width${fists>1?'s':''} (${absAlt}°)`;
+    return {primary,sub:`~${fists} closed fists at arm's length (10° each)`};
+  }
+  function formatAtmosphericClarity(altDeg){
+    if(altDeg>=45)return {label:'Crystal Clear',chip:'Crystal Clear (> 45° Low Airmass)',sub:'Low airmass · Best viewing window'};
+    if(altDeg>=15)return {label:'Good Visibility',chip:'Good Visibility (15°–45°)',sub:'Moderate airmass · Clear above local obstructions'};
+    if(altDeg>=0)return {label:'Low Horizon Haze',chip:'Low Horizon Haze (0°–15°)',sub:'Thick airmass near horizon · Find an open view'};
+    return {label:'Below Horizon',chip:'Currently Below Horizon',sub:'Wait for rise time before observing'};
+  }
+  function stopLiveSensors(){
+    if(orientationListener){
+      window.removeEventListener('deviceorientation',orientationListener);
+      window.removeEventListener('deviceorientationabsolute',orientationListener);
+      orientationListener=null;
+    }
+    liveCompassActive=false;
+    liveElevationActive=false;
+    liveCompassHeading=null;
+    liveElevationPitch=null;
+    sensorStatusNote='';
+  }
+  async function startOrientationSensor(mode){
+    if(mode==='compass'&&liveCompassActive){stopLiveSensors();renderSkyObserverModal();return;}
+    if(mode==='altitude'&&liveElevationActive){stopLiveSensors();renderSkyObserverModal();return;}
+    stopLiveSensors();
+    if(typeof window==='undefined'||typeof DeviceOrientationEvent==='undefined'){
+      sensorStatusNote='Device orientation sensor unavailable on this browser';
+      renderSkyObserverModal();
+      return;
+    }
+    if(typeof DeviceOrientationEvent.requestPermission==='function'){
+      try{
+        const perm=await DeviceOrientationEvent.requestPermission();
+        if(perm!=='granted'){
+          sensorStatusNote='Motion sensor permission declined';
+          renderSkyObserverModal();
+          return;
+        }
+      }catch{
+        sensorStatusNote='Motion sensor permission unavailable';
+        renderSkyObserverModal();
+        return;
+      }
+    }
+    if(mode==='compass')liveCompassActive=true;
+    else liveElevationActive=true;
+    sensorStatusNote='Listening for device orientation…';
+    let lastRender=0;
+    orientationListener=e=>{
+      const nowMs=performance.now();
+      if(mode==='compass'){
+        const heading=typeof e.webkitCompassHeading==='number'?e.webkitCompassHeading:(typeof e.alpha==='number'?(360-e.alpha)%360:null);
+        if(heading!==null){
+          liveCompassHeading=heading;
+          sensorStatusNote='';
+        }
+      }else{
+        if(typeof e.beta==='number'){
+          liveElevationPitch=Math.max(-30,Math.min(90,e.beta));
+          sensorStatusNote='';
+        }
+      }
+      if(nowMs-lastRender>120&&!skyObserverModal.hidden){
+        lastRender=nowMs;
+        renderSkyObserverModal();
+      }
+    };
+    window.addEventListener('deviceorientationabsolute',orientationListener);
+    window.addEventListener('deviceorientation',orientationListener);
+    renderSkyObserverModal();
+  }
+
   function renderCompassSVG(azimuthDeg){
     return `
       <svg class="compass-svg" viewBox="0 0 100 100" width="84" height="84">
@@ -406,7 +592,7 @@
       `;
 
       const inst1=`
-        <div class="instrument-card">
+        <div class="instrument-card is-clickable" data-action="open-compass" role="button" tabindex="0" title="Click to open Compass Bearing Guide">
           <div class="instrument-tag">Step 1: Where to Face</div>
           <div class="instrument-title">Compass Bearing (Azimuth)</div>
           <div class="instrument-dial-container">
@@ -418,7 +604,7 @@
       `;
 
       const inst2=`
-        <div class="instrument-card">
+        <div class="instrument-card is-clickable" data-action="open-altitude" role="button" tabindex="0" title="Click to open Altitude Angle Guide">
           <div class="instrument-tag">Step 2: How High to Look</div>
           <div class="instrument-title">Altitude Angle (Horizon)</div>
           <div class="instrument-dial-container">
@@ -497,6 +683,181 @@
           <span>Click any visible constellation card to instantly open its real-time 3-Step Horizon Guide.</span>
         </div>
       `;
+    }
+
+    if(activeGuideTab==='target'&&activeGuideView==='compass'){
+      const azRounded=Math.round(targetCoords.azimuth);
+      const oppDeg=(azRounded+180)%360;
+      const oppSector=astro.compassSector(oppDeg);
+      const hc2=astro.horizontalCoords(targetOrigin.ra,targetOrigin.dec,new Date(now.getTime()+2*3600000),observerLat,observerLon);
+      const hc4=astro.horizontalCoords(targetOrigin.ra,targetOrigin.dec,new Date(now.getTime()+4*3600000),observerLat,observerLon);
+      const driftStr=`${azRounded}° ${targetSector} → ${Math.round(hc2.azimuth)}° ${astro.compassSector(hc2.azimuth)} → ${Math.round(hc4.azimuth)}° ${astro.compassSector(hc4.azimuth)}`;
+      let compassChip=`● Facing ${formatFaceDirection(targetSector)}`;
+      let compassChipClass=isVisible?'is-visible':'is-below';
+      if(liveCompassActive&&liveCompassHeading!==null){
+        const diff=((targetCoords.azimuth-liveCompassHeading+540)%360)-180;
+        if(Math.abs(diff)<=10){
+          compassChip='✓ Aligned! Target ahead';
+          compassChipClass='is-visible';
+        }else{
+          compassChip=`${diff>0?'Turn Right':'Turn Left'} ${Math.round(Math.abs(diff))}°`;
+          compassChipClass='is-below';
+        }
+      }else if(liveCompassActive&&sensorStatusNote){
+        compassChip=sensorStatusNote;
+      }
+
+      skyObserverModal.innerHTML=`
+        <div class="sky-obs-dialog sky-obs-dialog-compass">
+          <div class="sky-obs-header">
+            <div class="sky-obs-title-group">
+              <div class="sky-obs-badge">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+                <span>STEP 1 · COMPASS BEARING (AZIMUTH)</span>
+              </div>
+              <h3 class="sky-obs-heading">Direction to <span class="sky-obs-target-name ${isVisible?'is-visible':'is-below'}">${targetCon.name}</span></h3>
+            </div>
+            <div class="sky-obs-header-actions">
+              <button type="button" class="sky-obs-back-btn" data-action="back-guide">← Back to 3-Step Guide</button>
+              <button type="button" class="sky-obs-close" aria-label="Close dialog" title="Close"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="1.5" y1="1.5" x2="8.5" y2="8.5"/><line x1="8.5" y1="1.5" x2="1.5" y2="8.5"/></svg></button>
+            </div>
+          </div>
+
+          <div class="sky-obs-content">
+            <div class="tilt-hero-card">
+              <div class="tilt-hero-top">
+                <span class="tilt-chip ${compassChipClass}">${compassChip}</span>
+                <button type="button" class="sensor-btn ${liveCompassActive?'is-active':''}" data-action="toggle-live-compass">${liveCompassActive?'✓ Live Compass Active':'⌖ Enable Live Compass'}</button>
+              </div>
+
+              ${renderCompassDetailSVG(targetCoords.azimuth,liveCompassHeading)}
+
+              <div class="tilt-value-row">
+                <div class="tilt-angle-big">${azRounded}° ${targetSector}</div>
+                <div class="tilt-subtitle">Turn face ${formatFaceDirection(targetSector)} · Opposite: ${oppDeg}° ${oppSector}</div>
+              </div>
+            </div>
+
+            <div class="tilt-info-grid">
+              <div class="tilt-info-box">
+                <span class="tilt-info-k">Azimuth Drift Tonight</span>
+                <span class="tilt-info-v">${driftStr}</span>
+                <span class="tilt-info-sub">Now · +2h · +4h movement across sky</span>
+              </div>
+              <div class="tilt-info-box">
+                <span class="tilt-info-k">Quick Landmark Reference</span>
+                <span class="tilt-info-v">Sun sets West (270°)</span>
+                <span class="tilt-info-sub">Polaris marks Due North (0°) · Opp. ${oppDeg}° ${oppSector}</span>
+              </div>
+            </div>
+
+            <div class="sky-obs-tip">
+              <span class="tip-icon">💡</span>
+              <span class="tip-text"><strong>Compass Guide:</strong> Face <strong>${formatFaceDirection(targetSector)} (${azRounded}°)</strong>. On mobile devices, tap <strong>Enable Live Compass</strong> to rotate the dial in real time and align within ±10° of the target.</span>
+            </div>
+          </div>
+
+          <div class="sky-obs-footer">
+            <span class="footer-note">Real-time horizon calculations updated every 60 seconds</span>
+            <div class="sky-obs-footer-btns">
+              <button type="button" class="sky-obs-back-btn" data-action="back-guide">← Back</button>
+              <button type="button" class="sky-obs-done-btn">Done</button>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if(activeGuideTab==='target'&&activeGuideView==='altitude'){
+      const altRounded=Math.round(targetCoords.altitude);
+      const altSign=altRounded>=0?'+':'';
+      const zenithDist=Math.max(0,90-altRounded);
+      const clarity=formatAtmosphericClarity(targetCoords.altitude);
+      const handRule=formatHandRuleMeasure(targetCoords.altitude);
+      let elevChip=`● ${clarity.chip}`;
+      let elevChipClass=isVisible?'is-visible':'is-below';
+      if(liveElevationActive&&liveElevationPitch!==null){
+        const diff=targetCoords.altitude-liveElevationPitch;
+        if(Math.abs(diff)<=5){
+          elevChip=`✓ Target Altitude! (${Math.round(liveElevationPitch)}°)`;
+          elevChipClass='is-visible';
+        }else{
+          elevChip=`${diff>0?'Tilt Higher':'Tilt Lower'} (${Math.round(liveElevationPitch)}° now)`;
+          elevChipClass='is-below';
+        }
+      }else if(liveElevationActive&&sensorStatusNote){
+        elevChip=sensorStatusNote;
+      }
+
+      skyObserverModal.innerHTML=`
+        <div class="sky-obs-dialog sky-obs-dialog-altitude">
+          <div class="sky-obs-header">
+            <div class="sky-obs-title-group">
+              <div class="sky-obs-badge">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+                <span>STEP 2 · ALTITUDE ANGLE (HORIZON)</span>
+              </div>
+              <h3 class="sky-obs-heading">Elevation of <span class="sky-obs-target-name ${isVisible?'is-visible':'is-below'}">${targetCon.name}</span></h3>
+            </div>
+            <div class="sky-obs-header-actions">
+              <button type="button" class="sky-obs-back-btn" data-action="back-guide">← Back to 3-Step Guide</button>
+              <button type="button" class="sky-obs-close" aria-label="Close dialog" title="Close"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="1.5" y1="1.5" x2="8.5" y2="8.5"/><line x1="8.5" y1="1.5" x2="1.5" y2="8.5"/></svg></button>
+            </div>
+          </div>
+
+          <div class="sky-obs-content">
+            <div class="tilt-hero-card">
+              <div class="tilt-hero-top">
+                <span class="tilt-chip ${elevChipClass}">${elevChip}</span>
+                <button type="button" class="sensor-btn ${liveElevationActive?'is-active':''}" data-action="toggle-live-elevation">${liveElevationActive?'✓ Inclinometer Active':'⌖ Measure Elevation'}</button>
+              </div>
+
+              ${renderAltitudeDetailSVG(targetCoords.altitude,liveElevationPitch)}
+
+              <div class="tilt-value-row">
+                <div class="tilt-angle-big">${altSign}${altRounded}° ${isVisible?'Elevation':'Below Horizon'}</div>
+                <div class="tilt-subtitle">${isVisible?`${zenithDist}° below Zenith · ${altRounded>=60?'High overhead':'Above local horizon'}`:`Rises at ${rcs.riseTime?formatTime(rcs.riseTime):'night'}`}</div>
+              </div>
+            </div>
+
+            <div class="arc-card">
+              <div class="arc-head">
+                <span class="arc-title">Tonight's 24h Visibility Arc</span>
+                <span class="arc-meta">Peak +${Math.round(rcs.maxAlt)}° at ${formatTime(rcs.culminationTime)}</span>
+              </div>
+              ${renderVisibilityArcSVG(targetOrigin,now)}
+            </div>
+
+            <div class="tilt-info-grid">
+              <div class="tilt-info-box">
+                <span class="tilt-info-k">Hand-Rule Sky Measure</span>
+                <span class="tilt-info-v">${handRule.primary}</span>
+                <span class="tilt-info-sub">${handRule.sub}</span>
+              </div>
+              <div class="tilt-info-box">
+                <span class="tilt-info-k">Atmospheric Clarity</span>
+                <span class="tilt-info-v">${clarity.label}</span>
+                <span class="tilt-info-sub">${clarity.sub}</span>
+              </div>
+            </div>
+
+            <div class="sky-obs-tip">
+              <span class="tip-icon">💡</span>
+              <span class="tip-text"><strong>Elevation Guide:</strong> Measure <strong>${handRule.primary}</strong> up from the horizon, or tilt your phone with <strong>Measure Elevation</strong> until it locks at ${altSign}${altRounded}°.</span>
+            </div>
+          </div>
+
+          <div class="sky-obs-footer">
+            <span class="footer-note">Real-time horizon calculations updated every 60 seconds</span>
+            <div class="sky-obs-footer-btns">
+              <button type="button" class="sky-obs-back-btn" data-action="back-guide">← Back</button>
+              <button type="button" class="sky-obs-done-btn">Done</button>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
     }
 
     if(activeGuideTab==='target'&&activeGuideView==='tilt'){
@@ -656,6 +1017,7 @@
     startSkyObserverTimer();
   }
   function closeSkyObserverModal(){
+    stopLiveSensors();
     skyObserverModal.classList.remove('is-open');
     skyObserverModal.hidden=true;
     stopSkyObserverTimer();
@@ -692,12 +1054,31 @@
       closeSkyObserverModal();
       return;
     }
+    if(e.target.closest('[data-action="open-compass"]')){
+      activeGuideView='compass';
+      renderSkyObserverModal();
+      return;
+    }
+    if(e.target.closest('[data-action="open-altitude"]')){
+      activeGuideView='altitude';
+      renderSkyObserverModal();
+      return;
+    }
     if(e.target.closest('[data-action="open-tilt"]')){
       activeGuideView='tilt';
       renderSkyObserverModal();
       return;
     }
+    if(e.target.closest('[data-action="toggle-live-compass"]')){
+      startOrientationSensor('compass');
+      return;
+    }
+    if(e.target.closest('[data-action="toggle-live-elevation"]')){
+      startOrientationSensor('altitude');
+      return;
+    }
     if(e.target.closest('[data-action="back-guide"]')){
+      stopLiveSensors();
       activeGuideView='main';
       renderSkyObserverModal();
       return;
@@ -743,7 +1124,7 @@
 
   skyObserverModal.addEventListener('keydown',e=>{
     if(e.key==='Enter'||e.key===' '){
-      const trigger=e.target.closest('[data-action="open-tilt"],[data-action="open-pure-sky"]');
+      const trigger=e.target.closest('[data-action="open-compass"],[data-action="open-altitude"],[data-action="open-tilt"],[data-action="open-pure-sky"]');
       if(trigger){
         e.preventDefault();
         trigger.click();
