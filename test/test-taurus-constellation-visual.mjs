@@ -94,8 +94,9 @@ describe('Taurus Constellation Lines and Inspector Visual Positioning Suite', ()
     const targetX = (titleLabel.left + titleLabel.right) / 2;
     const cardBox = makeBox(targetX - cardW / 2, titleLabel.bottom + 8);
 
-    // Verify card is immediately below title
-    assert.equal(cardBox.top, titleLabel.bottom + 8, 'Card must be placed exactly 8px below title bottom');
+    // Verify card is immediately below title (or clamped to bottom viewport margin)
+    const expectedTop = Math.min(titleLabel.bottom + 8, vp.h - cardH - margin);
+    assert.equal(cardBox.top, expectedTop, 'Card must be placed 8px below title bottom (or clamped to viewport margin)');
     assert.ok(cardBox.bottom <= vp.h - margin, 'Card must not overflow bottom viewport edge');
     assert.ok(cardBox.left >= margin, 'Card must respect left viewport margin');
     assert.ok(cardBox.right <= vp.w - margin, 'Card must respect right viewport margin');
