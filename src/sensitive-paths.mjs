@@ -1,5 +1,6 @@
 const privateDirectory=new Set(['.git','.svn','.hg','.ssh','.aws','actuator']);
 const privateFile=new Set(['.npmrc','.pypirc','.netrc','.htpasswd','.dev.vars','wrangler.toml','wrangler.json','wrangler.jsonc','auth.json','postman.json','env','config.js','health','health.json']);
+const probeApiPrefix=/^\/api\/(?:org|alert-notifications|datasources|contents|2\.0\/mlflow)(?:\/|$)/;
 
 export function isSensitiveFileProbe(request){
   let path=new URL(request.url).pathname;
@@ -7,7 +8,8 @@ export function isSensitiveFileProbe(request){
   for(let i=0;i<2;i++){
     try{const decoded=decodeURIComponent(path);if(decoded===path)break;path=decoded;}catch{break;}
   }
-  return path.replaceAll('\\','/').toLowerCase().split('/').some(part=>
+  const normalized=path.replaceAll('\\','/').toLowerCase();
+  return probeApiPrefix.test(normalized)||normalized.split('/').some(part=>
     privateDirectory.has(part)||privateFile.has(part)||/^\.env(?:[.~]|$)/.test(part)||/^\.dev\.vars\./.test(part));
 }
 

@@ -187,7 +187,13 @@ test('security scanners and administrative probe paths are completely ignored',a
     ['/api/openrouter/config.js','Mozilla/5.0 (X11; Linux x86_64)'],
     ['/api/health','Mozilla/5.0 (Windows NT 10.0; Win64; x64)'],
     ['/api/health.json','Mozilla/5.0'],
-    ['/api/v2/anything','curl/7.68.0']
+    ['/api/v2/anything','curl/7.68.0'],
+    ['/api/org','curl/8.7.1'],
+    ['/api/alert-notifications','curl/8.7.1'],
+    ['/api/datasources','curl/8.7.1'],
+    ['/api/contents','curl/8.7.1'],
+    ['/api/2.0/mlflow/experiments/list','curl/8.7.1'],
+    ['/api/2.0/mlflow/registered-models/list','curl/8.7.1']
   ];
   for(const [path,ua] of probes){
     await recordHttpBug(db,null,new Request('https://learn-english.example'+path,{headers:{'user-agent':ua}}),new Response('Not found',{status:501}));

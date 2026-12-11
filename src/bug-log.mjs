@@ -211,9 +211,9 @@ export async function recordHttpBug(db,actor,request,response,application={}){
   const userAgent=request.headers.get('user-agent')||'';
   if(/l9scan|leakix|shodan|censys|nikto|sqlmap|nmap|securityresearch|nuclei|zgrab|masscan/i.test(userAgent))return;
   if(/\.(?:php|asp|aspx|jsp|env)(?:$|\/)/i.test(url.pathname))return;
-  if(/^\/api\/v\d+\//i.test(url.pathname))return;
+  if(/^\/api\/(?:v\d+|\d+\.\d+)\//i.test(url.pathname))return;
   if(/^\/api\/(?:config|setup|system|global|backup|info|apikey|ping|actuator|env|health)(?:\/|$|\.|\-)/i.test(url.pathname))return;
-  if(/^\/api\/(?:graphql|gql|swagger|openapi|postman|auth)(?:\/|$|\.)/i.test(url.pathname))return;
+  if(/^\/api\/(?:graphql|gql|swagger|openapi|postman|auth|org|alert-notifications|datasources|contents|mlflow)(?:\/|$|\.)/i.test(url.pathname))return;
   if(/(?:^|\/)config\.js(?:\/|$)/i.test(url.pathname))return;
   if(url.pathname==='/lookup'&&response.status===404)return;
   let responseText='';
