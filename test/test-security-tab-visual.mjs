@@ -9,7 +9,10 @@ const root=process.cwd();
 test('Security tab markup and theme variables render cleanly across sky, dark, and sand themes',async()=>{
   const previewHtml=fs.readFileSync(path.join(root,'site/preview.html'),'utf8');
   const previewCss=fs.readFileSync(path.join(root,'site/preview.css'),'utf8');
+  const coreJs=fs.readFileSync(path.join(root,'client/03-core.js'),'utf8');
   assert.match(previewHtml,/data-bug-tab="security"/);
+  assert.match(coreJs,/\['done',\s*'feedback',\s*'telegram',\s*'security'\]\.includes\(bugTabBtn\.dataset\.bugTab\)/);
+  assert.match(coreJs,/!\['feedback',\s*'telegram',\s*'security'\]\.includes\(bugTab\)/);
 
   const browser=await chromium.launch();
   try{
