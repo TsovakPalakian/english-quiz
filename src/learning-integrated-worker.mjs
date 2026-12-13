@@ -40,6 +40,7 @@ import {essayCopilot} from './learning-essay-copilot.mjs';
 import {ErrorBankService} from './learning-error-bank.mjs';
 import {LearningSpeechScenariosService} from './learning-speech-scenarios.mjs';
 import {listBugHeads,listBugs,listBugsByIds,recordHttpBug,resolveBug,saveBug} from './bug-log.mjs';
+import {listSecurityEvents,recordSecurityEvent,resolveSecurityEvent} from './security-log.mjs';
 import {saveFeedback,listFeedback,countFeedback,resolveFeedback,notifyFeedbackTelegram,checkFeedbackRateLimit,defaultFeedbackLimitForRole,getUserFeedbackLimit,setUserFeedbackLimit,listUserFeedbackLimits,getFeedbackBreadcrumbsLimit,setFeedbackBreadcrumbsLimit,getTelegramRecipients,setTelegramRecipients,testTelegramRecipient,DEFAULT_ROLE_FEEDBACK_LIMITS,DEFAULT_BREADCRUMBS_LIMIT} from './feedback.mjs';
 import {analyzerAiIssue} from './analyzer-client.js';
 import {chatCall} from './chat-durable.mjs';
@@ -221,8 +222,17 @@ export function integratedWorker({accountWorker=accounts,authenticate=currentUse
     return Response.json({...session,inviteWarning:inviteWarning||undefined,migrationCapabilities:capabilities(env,session.user)},{status:response.status,headers});
   }
   return {async fetch(request,env,ctx){
-    if(isSensitiveFileProbe(request))return sensitiveFileNotFound(request);
+    if(isSensitiveFileProbe(request)){
+      const probeResponse=sensitiveFileNotFound(request);
+      if(env.SECURITY_LOG==='true'){
+        const task=recordSecurityEvent(studyDatabase(env),null,request,probeResponse.clone(),deploymentContext(env),{sensitiveProbe:true}).catch(()=>{});
+        if(typeof ctx?.waitUntil==='function')ctx.waitUntil(task);
+        else await task;
+      }
+      return probeResponse;
+    }
     const bugProbe=env.BUG_LOG==='true'&&bugWatch(request)?request.clone():null;
+    const secProbe=env.SECURITY_LOG==='true'?request.clone():null;
     let bugActor=null;
     const originalAuth=authenticate;
     const identify=async(...args)=>{const user=await originalAuth(...args);if(user)bugActor=user;return user;};
@@ -1129,6 +1139,19 @@ export function integratedWorker({accountWorker=accounts,authenticate=currentUse
         }
         return json({bugs:await listBugs(db)});
       }
+      if(path==='/api/security-events/resolve'&&method==='POST'){
+        const actor=await identify(accountEnv,request);if(!actor)throw new StudyError(401,'Sign in first.');
+        if(actor.role!=='DEVELOPER')throw new StudyError(403,'You cannot do that.');
+        const raw=await request.text();if(raw.length>200)throw new StudyError(413,'Security event request too large.');
+        let body;try{body=JSON.parse(raw);}catch{throw new StudyError(400,'Invalid JSON.');}
+        if(!await resolveSecurityEvent(studyDatabase(env),body.id))throw new StudyError(404,'Security event not found.');
+        return json({ok:true,id:body.id});
+      }
+      if(path==='/api/security-events'&&method==='GET'){
+        const actor=await identify(accountEnv,request);if(!actor)throw new StudyError(401,'Sign in first.');
+        if(actor.role!=='DEVELOPER')throw new StudyError(403,'You cannot do that.');
+        return json({events:await listSecurityEvents(studyDatabase(env))});
+      }
       if(path==='/api/feedback'&&method==='POST'){
         let actor=null;try{actor=await identify(accountEnv,request);}catch{actor=null;}
         const db=studyDatabase(env);
@@ -1690,6 +1713,11 @@ export function integratedWorker({accountWorker=accounts,authenticate=currentUse
     })();
     if(bugProbe&&response&&(response.status<200||response.status>=300)&&!(new URL(request.url).pathname==='/lookup'&&response.status===404)&&request.headers.get('x-client-bug')!=='1'){
       try{await recordHttpBug(studyDatabase(env),bugActor,bugProbe,response.clone(),deploymentContext(env));}catch{}
+    }
+    if(secProbe&&response&&[401,403,501].includes(response.status)){
+      const secTask=recordSecurityEvent(studyDatabase(env),bugActor,secProbe,response.clone(),deploymentContext(env)).catch(()=>{});
+      if(typeof ctx?.waitUntil==='function')ctx.waitUntil(secTask);
+      else await secTask;
     }
     return response;
   }};

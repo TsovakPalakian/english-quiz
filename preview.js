@@ -23582,6 +23582,22 @@ const STUDIO_CONSTELLATIONS = [{
       const onBugs = () => (document.querySelector("section.on") || {}).id === "bugs";
       if (Array.isArray(preset)) { draw(preset); return; }
       if (!isDeveloper()) return;
+      if (bugTab === "security") {
+        if (securityEventsCache) {
+          paintSecurityEventsView(box, securityEventsCache);
+          return;
+        }
+        box.innerHTML = '<p class="sub">Loading…</p>';
+        accountFetch('/api/security-events').then(data => {
+          if (!onBugs() || bugTab !== "security") return;
+          securityEventsCache = (data && data.events) || [];
+          updateSecurityTabBadge(securityEventsCache);
+          paintSecurityEventsView(box, securityEventsCache);
+        }).catch(() => {
+          if (onBugs() && bugTab === "security") box.innerHTML = '<p class="sub">Security events could not be loaded.</p>';
+        });
+        return;
+      }
       if (bugTab === "telegram") {
         box.innerHTML = '<p class="sub">Loading Telegram recipients...</p>';
         accountFetch('/api/feedback/telegram-recipients').then(data => {
@@ -23966,7 +23982,100 @@ const STUDIO_CONSTELLATIONS = [{
       dialog.showModal();
     }
 
+    let securityEventsCache = null;
+    let securityCategory = "all";
+    let securityShowResolved = false;
+
+    function updateSecurityTabBadge(events) {
+      const btn = document.querySelector('button[data-bug-tab="security"]');
+      if (!btn) return;
+      const openCount = (events || []).filter((e) => !e.resolved).length;
+      btn.textContent = openCount > 0 ? `Security (${openCount})` : "Security";
+    }
+
+    function paintSecurityEventsView(box, events) {
+      const all = Array.isArray(events) ? events : [];
+      const activeList = all.filter((e) => (securityShowResolved ? true : !e.resolved));
+      const resolvedCount = all.filter((e) => e.resolved).length;
+      const cats = [
+        ["all", "All"],
+        ["origin_block", "Origin block"],
+        ["probe", "Probe"],
+        ["auth_denied", "Auth denied"],
+        ["role_denied", "Role denied"],
+        ["unknown_route", "Unknown route"],
+      ];
+      const counts = Object.fromEntries(cats.map(([k]) => [k, k === "all" ? activeList.length : activeList.filter((e) => e.category === k).length]));
+      const filtered = securityCategory === "all" ? activeList : activeList.filter((e) => e.category === securityCategory);
+      const pillsHtml = cats.map(([key, label]) =>
+        `<button class="sec-pill${securityCategory === key ? " on" : ""}" type="button" data-sec-cat="${key}">${esc(label)} (${counts[key] || 0})</button>`
+      ).join("");
+      const toolbarHtml = `<div class="sec-toolbar"><div class="sec-filters">${pillsHtml}</div><button class="btn ghost saas-btn" type="button" id="secShowResolvedBtn">${securityShowResolved ? `Hide resolved (${resolvedCount})` : `Show resolved (${resolvedCount})`}</button></div>`;
+      if (!filtered.length) {
+        const emptyText = activeList.length ? "No security events in this category." : "No security events recorded.";
+        box.innerHTML = toolbarHtml + `<p class="sub">${emptyText}</p>`;
+        return;
+      }
+      const days = new Map();
+      filtered.forEach((row) => {
+        const key = bugDayKey(row.lastAt);
+        if (!days.has(key)) days.set(key, []);
+        days.get(key).push(row);
+      });
+      const daysHtml = [...days.keys()].sort((a, b) => b.localeCompare(a)).map((key, dayIndex) => {
+        const rowsHtml = days.get(key).map((row, idx) => {
+          const who = [row.ip || "unknown IP", row.country ? `(${row.country})` : ""].filter(Boolean).join(" ");
+          const caption = `${esc(row.category)} · ${esc(row.status)} ${esc(row.reason)} · ${esc(who)}<small class="bug-stamp">${esc(row.when || bugWhen(row.lastAt, "UTC"))}</small>`;
+          const resolveBtn = !row.resolved ? `<button class="day-hide bug-resolve saas-btn" type="button" data-sec-resolve="${esc(row.id)}" aria-label="Mark reviewed" title="Mark reviewed">✓</button>` : "";
+          const copyBtn = `<button class="day-edit bug-copy saas-btn" type="button" data-bug-copy="${esc(row.id)}" aria-label="Copy event body" title="Copy event body">⧉</button>`;
+          const metaHtml = `<div class="sec-meta"><span>IP: ${esc(row.ip || "none")}</span><span>Country: ${esc(row.country || "none")}</span><span>UA: ${esc(row.userAgent || "none")}</span><span>Origin: ${esc(row.origin || "none")}</span></div>`;
+          const detailJson = JSON.stringify({ method: row.method, url: row.request?.url || row.path, status: row.status, category: row.category, reason: row.reason, request: row.request, response: row.response }, null, 2);
+          return `<div class="bug-item${row.resolved ? " is-fixed" : ""}"><div class="day-row saas-card"><button class="day" type="button" data-sec-row="${esc(row.id)}" aria-expanded="false"><span class="date saas-badge saas-badge-muted"><b>${idx + 1}</b><small>×${Math.max(1, Number(row.hits) || 1)}</small></span><b>${esc(row.method)} ${esc(row.path)}</b><span class="label about saas-badge saas-badge-info">${caption}</span></button><div class="day-tools">${resolveBtn}${copyBtn}</div></div><div class="bug-body" hidden>${metaHtml}<pre class="bug-detail">${esc(detailJson)}</pre></div></div>`;
+        }).join("");
+        return `<details class="bug-day" data-bug-day="${esc(key || "unknown")}"${dayIndex === 0 ? " open" : ""}><summary><span>${esc(bugDayLabel(key))}</span><small>${days.get(key).length}</small></summary><div class="bug-day-list">${rowsHtml}</div></details>`;
+      }).join("");
+      box.innerHTML = toolbarHtml + daysHtml;
+    }
+
     document.addEventListener("click", (event) => {
+      const catBtn = event.target.closest("[data-sec-cat]");
+      if (catBtn && bugTab === "security") {
+        securityCategory = catBtn.dataset.secCat || "all";
+        const box = document.getElementById("bugList");
+        if (box && securityEventsCache) paintSecurityEventsView(box, securityEventsCache);
+        return;
+      }
+      if (event.target.closest("#secShowResolvedBtn") && bugTab === "security") {
+        securityShowResolved = !securityShowResolved;
+        const box = document.getElementById("bugList");
+        if (box && securityEventsCache) paintSecurityEventsView(box, securityEventsCache);
+        return;
+      }
+      const secRow = event.target.closest("[data-sec-row]");
+      if (secRow) {
+        const expanded = secRow.getAttribute("aria-expanded") === "true";
+        secRow.setAttribute("aria-expanded", expanded ? "false" : "true");
+        secRow.classList.toggle("active", !expanded);
+        const body = secRow.closest(".bug-item")?.querySelector(".bug-body");
+        if (body) body.hidden = expanded;
+        return;
+      }
+      const secResolve = event.target.closest("[data-sec-resolve]");
+      if (secResolve) {
+        const id = secResolve.dataset.secResolve;
+        secResolve.disabled = true;
+        accountFetch("/api/security-events/resolve", { method: "POST", body: JSON.stringify({ id }) }).then(() => {
+          if (securityEventsCache) {
+            securityEventsCache = securityEventsCache.map((row) => row.id === id ? { ...row, resolved: true, resolvedAt: Date.now() } : row);
+            updateSecurityTabBadge(securityEventsCache);
+            const box = document.getElementById("bugList");
+            if (box && bugTab === "security") paintSecurityEventsView(box, securityEventsCache);
+          }
+        }).catch(() => {
+          secResolve.disabled = false;
+        });
+        return;
+      }
       if (event.target.closest("#bugKpiActive")) { onBugKpiActiveClick(); return; }
       if (event.target.closest("#bugKpiSystem")) { onBugKpiSystemClick(); return; }
       if (event.target.closest("#bugKpiAudit")) { onBugKpiAuditClick(); return; }
@@ -27968,7 +28077,7 @@ const STUDIO_CONSTELLATIONS = [{
       }
       return id;
     }
-    function lmBlock(id) { return (lmState.blocks || []).find((row) => row.id === domEntityId(id)); }
+    function lmBlock(id) { return (lmState?.blocks || []).find((row) => row.id === domEntityId(id)); }
     function lmPlain(html) {
       const parsed = new DOMParser().parseFromString("<div>" + (html || "") + "</div>", "text/html");
       const box = parsed.body && parsed.body.firstElementChild ? parsed.body.firstElementChild : null;
@@ -30989,7 +31098,9 @@ const STUDIO_CONSTELLATIONS = [{
         }
         const add = event.target.closest("[data-add-block]");
         if (add) {
-          if (add.dataset.addBlock === 'interactive' && (lmState?.examOwned || !['classwork','homework'].includes(lmTab()))) return;
+          if (!lmState) return;
+          if (!Array.isArray(lmState.blocks)) lmState.blocks = [];
+          if (add.dataset.addBlock === 'interactive' && (lmState.examOwned || !['classwork','homework'].includes(lmTab()))) return;
           const block = lmBlank(add.dataset.addBlock, add.dataset.quiz || "");
           if (lmInsertAnchor && lmInsertAnchor.id) {
             const anchorId = domEntityId(lmInsertAnchor.id);
@@ -31114,6 +31225,7 @@ const STUDIO_CONSTELLATIONS = [{
         if (down) { lmMoveTabBlock(down.dataset.lmDown, 1); lmRenderEditor(); lmSchedule(); return; }
         const del = event.target.closest("[data-lm-del]");
         if (del) {
+          if (!lmState || !Array.isArray(lmState.blocks)) return;
           const id = domEntityId(del.dataset.lmDel);
           lmState.blocks = lmState.blocks.filter((row) => row.id !== id);
           if (Array.isArray(lmState.stageBlockOrder)) lmState.stageBlockOrder = lmState.stageBlockOrder.filter((row) => row !== id);

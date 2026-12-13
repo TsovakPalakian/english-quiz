@@ -499,7 +499,7 @@
       }
       return id;
     }
-    function lmBlock(id) { return (lmState.blocks || []).find((row) => row.id === domEntityId(id)); }
+    function lmBlock(id) { return (lmState?.blocks || []).find((row) => row.id === domEntityId(id)); }
     function lmPlain(html) {
       const parsed = new DOMParser().parseFromString("<div>" + (html || "") + "</div>", "text/html");
       const box = parsed.body && parsed.body.firstElementChild ? parsed.body.firstElementChild : null;
@@ -3520,7 +3520,9 @@
         }
         const add = event.target.closest("[data-add-block]");
         if (add) {
-          if (add.dataset.addBlock === 'interactive' && (lmState?.examOwned || !['classwork','homework'].includes(lmTab()))) return;
+          if (!lmState) return;
+          if (!Array.isArray(lmState.blocks)) lmState.blocks = [];
+          if (add.dataset.addBlock === 'interactive' && (lmState.examOwned || !['classwork','homework'].includes(lmTab()))) return;
           const block = lmBlank(add.dataset.addBlock, add.dataset.quiz || "");
           if (lmInsertAnchor && lmInsertAnchor.id) {
             const anchorId = domEntityId(lmInsertAnchor.id);
@@ -3645,6 +3647,7 @@
         if (down) { lmMoveTabBlock(down.dataset.lmDown, 1); lmRenderEditor(); lmSchedule(); return; }
         const del = event.target.closest("[data-lm-del]");
         if (del) {
+          if (!lmState || !Array.isArray(lmState.blocks)) return;
           const id = domEntityId(del.dataset.lmDel);
           lmState.blocks = lmState.blocks.filter((row) => row.id !== id);
           if (Array.isArray(lmState.stageBlockOrder)) lmState.stageBlockOrder = lmState.stageBlockOrder.filter((row) => row !== id);

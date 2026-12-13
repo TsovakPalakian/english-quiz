@@ -11,6 +11,7 @@ import {pruneSessionHistory} from './security-sessions.mjs';
 import {accountTransferWorker} from './account-transfer.mjs';
 import {assertAccountTransferRunning} from './account-transfer-guard.mjs';
 import {isSensitiveFileProbe,sensitiveFileNotFound} from './sensitive-paths.mjs';
+import {recordSecurityEvent} from './security-log.mjs';
 export {ChatRoom,ChatInbox,ChatBridge} from './chat-worker.mjs';
 export {StageAuthBudget};
 const unavailable=()=>Response.json({error:'Production content not activated.'},{status:503,headers:{'Cache-Control':'no-store'}});
@@ -41,7 +42,15 @@ export function productionWorker(application=integrated){
       if(application.scheduled)await application.scheduled(event,configured,ctx);
     }
   },async fetch(request,env,ctx){
-  if(isSensitiveFileProbe(request))return sensitiveFileNotFound(request);
+  if(isSensitiveFileProbe(request)){
+    const probeResponse=sensitiveFileNotFound(request);
+    if(env.SECURITY_LOG==='true'&&env.DB){
+      const task=recordSecurityEvent(studyClient(env),null,request,probeResponse.clone(),{service:'learn-english'},{sensitiveProbe:true}).catch(()=>{});
+      if(typeof ctx?.waitUntil==='function')ctx.waitUntil(task);
+      else await task;
+    }
+    return probeResponse;
+  }
   try{assertAccountTransferRunning(env);}catch(error){return Response.json({error:error.message},{status:503,headers:{'Cache-Control':'no-store'}});}
   if(env.CONTENT_ENABLED!=='true')return unavailable();
   let configured=productionEnvironment(env);
