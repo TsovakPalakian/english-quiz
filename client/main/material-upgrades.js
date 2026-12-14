@@ -8,7 +8,6 @@ canTuneStudentLessons=()=>materialReviewActive()||materialCanTuneBefore();
 examWorkAccount=()=>materialReviewActive()?materialReviewStudent.id:materialWorkAccountBefore();
 const materialShowBefore=show;
 show=function(id){if(!['material','examblocks'].includes(id)&&materialReviewStudent){materialReviewStudent=null;examResetWork();}return materialShowBefore(id);};
-document.addEventListener('click',event=>{const button=event.target.closest('[data-exam-open]');if(!button||viewAccount||!authUser||!['ADMIN','DEVELOPER'].includes(authUser.role))return;const exam=examFind(button.dataset.examOpen);if(exam?.studentId&&['ready','completed'].includes(exam.instanceStatus)){event.preventDefault();event.stopImmediatePropagation();materialReviewStudent={id:exam.studentId,name:exam.studentName,email:exam.studentEmail};examResetWork();examCurrentId=domEntityId(button.dataset.examOpen);visit('examblocks');}},true);
 const materialV3=doc=>!!doc?.examOwned&&doc.blocks?.some(part=>part.scoringVersion>=3);
 const materialWhole=part=>['task','text'].includes(part.type)||['Match','Memory'].includes(part.quizType);
 const materialBlankBefore=lmBlank;

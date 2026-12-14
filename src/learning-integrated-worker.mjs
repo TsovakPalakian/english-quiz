@@ -969,8 +969,11 @@ export function integratedWorker({accountWorker=accounts,authenticate=currentUse
         const actor=await identify(accountEnv,request);if(!actor)throw new StudyError(401,'Sign in first.');
         let exams=await new ExamService(studyDatabase(env)).list(actor);
         if(['ADMIN','DEVELOPER'].includes(actor.role)){
-          const result=await accountEnv.DB.prepare('SELECT id FROM users WHERE active=1 AND is_personal_data_revoked=0').all();
-          const live=new Set((result.results||[]).map(row=>row.id));exams=exams.filter(exam=>!exam.studentId||live.has(exam.studentId));
+          let result;
+          try{result=await accountEnv.DB.prepare('SELECT id, hidden FROM users WHERE active=1 AND is_personal_data_revoked=0').all();}
+          catch(error){if(String(error?.message||error).indexOf('no such column')<0)throw error;result=await accountEnv.DB.prepare('SELECT id FROM users WHERE active=1 AND is_personal_data_revoked=0').all();}
+          const live=new Set((result.results||[]).filter(row=>!(row.hidden&&actor.role!=='DEVELOPER')).map(row=>String(row.id)));
+          exams=exams.filter(exam=>!exam.studentId||live.has(String(exam.studentId)));
         }
         return json({exams});
       }

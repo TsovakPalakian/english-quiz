@@ -17,7 +17,7 @@ const server=createServer((req,res)=>{
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const browser=await launchChromium(chromium);
 try{
-  const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[],writes=[];
+  const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[],writes=[];let examPulls=0;
   await page.addInitScript(()=>{try{localStorage.setItem('cookie_consent','all');}catch{}});
   page.on('pageerror',error=>{errors.push(error.message);console.error(error.message);});
   const user={id:'a'.repeat(32),login:'fixture',name:'Fixture',role:'DEVELOPER'};
@@ -28,7 +28,7 @@ try{
     {id:31,title:'A1 Completed',groupId:41,groupTitle:'A1 Group',studentId:'b'.repeat(32),instanceStatus:'completed',published:true,blocks:[{...block,id:32}]},
     {id:51,title:'A1 In progress',groupId:41,groupTitle:'A1 Group',studentId:'b'.repeat(32),studentName:'Student',instanceStatus:'active',published:true,blocks:[{...block,id:52}]}];
   await page.route('**/api/**',async route=>{
-    const path=new URL(route.request().url()).pathname;if(route.request().method()!=='GET')writes.push(path);
+    const path=new URL(route.request().url()).pathname;if(route.request().method()!=='GET')writes.push(path);else if(path==='/api/exams')examPulls+=1;
     let data={};
     if(path==='/api/database-context')data={provider:'d1',revision:0,scope:'site'};
     if(path==='/api/me'||path==='/api/me/account')data={user};
@@ -114,7 +114,10 @@ try{
   await studentGroup.locator('summary').click();
   assert.equal(await studentGroup.locator('[data-exam-open="21"]').isVisible(),false,'Student row collapses');
   await studentGroup.locator('summary').click();
+  const examPullsBeforeOpen=examPulls;
   await page.locator('[data-exam-open="21"]').click();
+  await page.locator('#examblocks.on').waitFor();
+  assert.ok(examPulls>examPullsBeforeOpen,'Opening ready student exam refreshes /api/exams first');
   assert.equal(await page.locator('#examblocks .page-path').innerText(),'Groups\nA1\nA1 Group\nExams\nA1 Assigned');
   await page.reload();
   await page.locator('#examblocks.on [data-exam-block="22"]').waitFor();

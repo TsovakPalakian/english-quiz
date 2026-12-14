@@ -109,7 +109,7 @@ function createFixture() {
           return sql.prepare(sqlQuery).run(...bound);
         },
         async all() {
-          return sql.prepare(sqlQuery).all(...bound);
+          return { results: sql.prepare(sqlQuery).all(...bound) };
         }
       };
     }
@@ -724,6 +724,59 @@ test('POST /api/exams/recommendation returns recommendation status and records u
     assert.equal(cachedData.confidence, 0.95);
     assert.equal(cachedData.cached, true);
     assert.equal(cachedData.revision, 3);
+  } finally {
+    f.close();
+  }
+});
+
+test('GET /api/exams excludes hidden students for ADMIN while preserving them for DEVELOPER', async () => {
+  const f = createFixture();
+  try {
+    f.sql
+      .prepare(`
+      INSERT INTO users(id, login, email, name, role, active, hidden, is_personal_data_revoked)
+      VALUES(55, 'visible-student', 'visible@example.com', 'Visible Student', 'USER', 1, 0, 0),
+            (3, 'hidden-student', 'hidden@example.com', 'Hidden Student', 'USER', 1, 1, 0);
+    `)
+      .run();
+
+    const examService = new ExamService(f.db);
+    await examService.ensure();
+
+    f.sql
+      .prepare(`
+      INSERT INTO exams(id, title, lesson_date, published, hidden_from_students, revision)
+      VALUES(10, 'Template Exam', '2026-12-01', 1, 0, 1),
+            (20, 'Visible Assigned', '2026-12-01', 1, 0, 1),
+            (30, 'Hidden Assigned', '2026-12-01', 1, 0, 1);
+    `)
+      .run();
+
+    f.sql
+      .prepare(`
+      INSERT INTO exam_instances(exam_id, source_exam_id, account_id, assignment_id, active, status, student_name, student_email)
+      VALUES(20, 10, '55', 'assign-20', 1, 'ready', 'Visible Student', 'visible@example.com'),
+            (30, 10, '3', 'assign-30', 1, 'ready', 'Hidden Student', 'hidden@example.com');
+    `)
+      .run();
+
+    f.setActor({id: 'teacher-1', role: 'ADMIN', login: 'teacher'});
+    const adminRes = await f.app.fetch(new Request('https://stage.example/api/exams'), f.env, {});
+    assert.equal(adminRes.status, 200);
+    const adminData = await adminRes.json();
+    assert.deepEqual(
+      adminData.exams.map((e) => e.id).sort((a, b) => a - b),
+      [10, 20]
+    );
+
+    f.setActor({id: 'dev-1', role: 'DEVELOPER', login: 'dev'});
+    const devRes = await f.app.fetch(new Request('https://stage.example/api/exams'), f.env, {});
+    assert.equal(devRes.status, 200);
+    const devData = await devRes.json();
+    assert.deepEqual(
+      devData.exams.map((e) => e.id).sort((a, b) => a - b),
+      [10, 20, 30]
+    );
   } finally {
     f.close();
   }
